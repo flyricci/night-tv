@@ -12,12 +12,11 @@ interface WriteContext {
   queued: Map<string, CanvasDocument>;
   originals: WeakMap<CanvasDocument, CanvasDocument>;
   unacknowledged: Map<string, CanvasDocument[]>;
-  acknowledge: (key: string, sent: CanvasDocument, saved: CanvasDocument) => boolean;
   rebase: (current: CanvasDocument, next: CanvasDocument) => void;
 }
 
 export async function finishCanvasWrite({
-  activeProjectId, get, set, key, clientSaveId, unacknowledged, rebase, originals, queued, acknowledge,
+  activeProjectId, get, set, key, clientSaveId, unacknowledged, rebase, originals, queued,
 }: WriteContext, sent: CanvasDocument, response?: { saved: CanvasDocument } | { error: unknown }) {
   function recordFailure(error: unknown) {
     const attempts = unacknowledged.get(key)!;
@@ -51,7 +50,10 @@ export async function finishCanvasWrite({
       throw error;
     }
   }
-  if (!acknowledge(key, sent, saved) && saved !== sent) {
+  if (get().canvases[key] === sent) {
+    originals.set(saved, saved);
+    set(state => ({ canvases: { ...state.canvases, [key]: saved } }));
+  } else if (saved !== sent) {
     const { rebasePending } = await import('./reconcileCanvas');
     rebasePending({ get, set, key, unacknowledged, rebase, originals, queued }, saved, sent);
   }

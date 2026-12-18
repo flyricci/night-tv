@@ -1,10 +1,9 @@
-import { telemetryEnv, telemetryOff, verifyTelemetry } from '../scripts/smoke-telemetry.mjs';
 import { test as base, expect, _electron } from '@playwright/test';
 import { launchPackaged, shellRuntime } from './launch.mjs';
 import { existsSync } from 'node:fs';
 import { mkdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { checkBudgets } from '../scripts/budgets.cjs';
-import { profilePaths, readRuntime, tempDirectory } from './lifecycle.mjs';
+import { readRuntime, tempDirectory } from './lifecycle.mjs';
 import { dirname, join } from 'node:path';
 import { randomInt } from 'node:crypto';
 import { execFile } from 'node:child_process';
@@ -37,20 +36,20 @@ export function launchOptions(executablePath, home) {
     APPDATA: join(home, 'AppData', 'Roaming'), LOCALAPPDATA: join(home, 'AppData', 'Local'),
     OPENTV_HOME: join(home, '.opentv'), OPENTV_CONFIG_PATH: join(home, 'config.json'),
     OPENTV_PROJECTS_DIR: join(home, 'projects'),
-    ...telemetryEnv, OPENTV_PRISM_ENV: 'off', OPENTV_SKILLS_SOURCE: 'repository',
+    OPENTV_RUNTIME_PATH: join(home, '.opentv',
+      candidate ? 'desktop-candidate/test' : process.env.OPENTV_UPDATE_CHANNEL === 'test' ? 'desktop-candidate/prod' : '.',
+      'runtime.json'),
+    OPENTV_API_ENV: candidate ? 'prod' : 'test', // Runtime input cannot change the build.
+    OPENTV_TELEMETRY: '0', OPENTV_PRISM_ENV: 'off', OPENTV_SKILLS_SOURCE: 'repository',
     OPENTV_PORT: String(randomInt(20000, 45000)),
     ...(linux ? { PATH: '', LANG: 'C.UTF-8' } : {}),
   };
-  const apiEnv = env.OPENTV_API_ENV;
-  const { config, runtime } = profilePaths(home, apiEnv, env.OPENTV_UPDATE_CHANNEL);
-  env.OPENTV_RUNTIME_PATH = runtime;
-  env.OPENTV_API_ENV = apiEnv === 'test' ? 'prod' : 'test'; // Runtime input cannot change the build.
   if (process.env.OPENTV_E2E_MEDIA !== 'override') {
     delete env.FFMPEG_PATH;
     delete env.FFPROBE_PATH;
   }
   return {
-    config, executablePath, env, timeout: 45_000,
+    executablePath, env, timeout: 45_000,
     chromiumSandbox: process.env.OPENTV_E2E_NO_SANDBOX !== '1',
     args: ['--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1', '--disable-gpu', '--noerrdialogs',
       ...(linux ? ['--ozone-platform=headless'] : [])],
@@ -72,17 +71,18 @@ export const test = base.extend({
   desktop: async ({ runtimeFiles }, use, testInfo) => {
     const { executable, asar } = runtimeFiles;
     const home = await tempDirectory('opentv-ui-');
-    const { config, ...options } = launchOptions(executable, home);
-    let activeConfig = config;
+    const options = launchOptions(executable, home);
     if (asar) options.args.unshift(asar);
     const { env } = options;
+    const config = candidate ? join(env.OPENTV_HOME, 'desktop-candidate', 'test', 'config.json') : env.OPENTV_CONFIG_PATH;
     const errors = [];
+    const linux = process.platform === 'linux';
     let current;
     async function start({ locale = 'en-US', settings, providers, activation, measure } = {}) {
       expect(current).toBeUndefined();
-      if (!existsSync(activeConfig)) {
-        for (const dir of [dirname(activeConfig), env.APPDATA, env.LOCALAPPDATA]) await mkdir(dir, { recursive: true });
-        await writeFile(activeConfig, JSON.stringify({ settings: { locale, ...settings, ...telemetryOff }, providers }));
+      if (!existsSync(config)) {
+        for (const dir of [dirname(config), env.APPDATA, env.LOCALAPPDATA]) await mkdir(dir, { recursive: true });
+        await writeFile(config, JSON.stringify({ settings: { locale, telemetryEnabled: false, ...settings }, providers }));
       }
       const started = performance.now();
       const launch = { ...options, args: activation ? [...options.args, activation] : options.args };
@@ -103,7 +103,7 @@ export const test = base.extend({
       page.setDefaultTimeout(30_000);
       const ui = id => page.getByTestId(id);
       let healthyMs;
-      if (measure) {
+      if (linux && measure) {
         // The first window may still be displaying the local startup page.
         await page.waitForURL(/^http:\/\/127\.0\.0\.1:\d+\//, { waitUntil: 'commit' });
         const probe = await page.request.get(new URL('/api/health', page.url()).href);
@@ -111,15 +111,14 @@ export const test = base.extend({
         healthyMs = Math.ceil(performance.now() - started);
       }
       await (activation ? page.locator('.react-flow') : ui('home-view')).waitFor();
-      if (measure) checkBudgets(measure, { healthyMs, homeMs: Math.ceil(performance.now() - started) });
+      if (linux && measure) checkBudgets(measure, { healthyMs, homeMs: Math.ceil(performance.now() - started) });
       const origin = new URL(page.url()).origin;
       expect(new URL(origin).hostname).toBe('127.0.0.1');
       const info = await page.evaluate(() => window.__OPENTV_DESKTOP__.getAppInfo());
       expect(info).toMatchObject({ appVersion: version, isPackaged: !asar, projectsDir: env.OPENTV_PROJECTS_DIR });
       const runtime = await readRuntime(env.OPENTV_RUNTIME_PATH, origin);
       expect(alive(runtime.pid)).toBe(true);
-      await verifyTelemetry(runtime, activeConfig);
-      const health = await (await page.request.get(origin + '/api/health', { headers: { 'X-OpenTV-Token': runtime.apiToken } })).json();
+      const health = await (await page.request.get(origin + '/api/health')).json();
       expect(health).toMatchObject({ ok: true, version, projectsDir: info.projectsDir, ffmpegAvailable: !missing });
       if (app) await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())).toBe(true);
       else await expect.poll(() => page.evaluate(() => document.visibilityState)).toBe('visible');
@@ -168,7 +167,6 @@ export const test = base.extend({
         current = undefined;
         await checkStopped(runtime, env.OPENTV_RUNTIME_PATH);
         env.OPENTV_RUNTIME_PATH = join(env.OPENTV_HOME, 'desktop-candidate', next, 'runtime.json');
-        activeConfig = join(dirname(env.OPENTV_RUNTIME_PATH), 'config.json');
       }
       async function crash() {
         const exited = once(child, 'exit');

@@ -1,10 +1,19 @@
 import { desktopCanvasDrafts } from '../host';
 import { maxDraftBytes as maxBytes, draftRetention as retention, maxDrafts, type DraftKey } from '../../../shared/canvas-drafts.ts';
-export { draftScope, type DraftKey } from '../../../shared/canvas-drafts.ts';
+export type { DraftKey } from '../../../shared/canvas-drafts.ts';
 import { localPreferences, type Preferences } from './preferences';
 import { reconcileCanvas } from './reconcileCanvas';
-import type { CanvasDocument } from '@shared/types';
+import type { AccountStatus, CanvasDocument } from '@shared/types';
 import type { CanvasHistorySnapshot } from './useAppStore';
+
+// The sidecar issues a new accountScope on restart. Only use that transient
+// identifier if the provider has no stable identity.
+export function draftScope(account: AccountStatus | null) {
+  if (!account) return;
+  if (!account.signedIn) return 'local';
+  const user = account.userId || account.email || account.accountScope;
+  if (user) return JSON.stringify([user, account.workspaceId]);
+}
 
 export interface CanvasDraft {
   canvas: CanvasDocument;

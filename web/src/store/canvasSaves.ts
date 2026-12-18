@@ -48,17 +48,11 @@ export function createCanvasSaves() {
     }
   }
 
-  function flush(key: string, { resetFailures = false } = {}) {
+  function flush(key: string) {
     const save = pending.get(key);
     if (!save) return;
-    // An explicit save reusing the queued write gets the same backoff as enqueue.
-    if (resetFailures) save.failures = 0;
     clearTimeout(save.timer);
-    if (!save.inFlight) {
-      save.inFlight = drain(key, save);
-      notify();
-    }
-    return save.inFlight;
+    return save.inFlight ??= drain(key, save);
   }
 
   function enqueue(key: string, write: Save['write'], retireDraft?: Save['retireDraft'], finished?: () => void) {
@@ -75,7 +69,7 @@ export function createCanvasSaves() {
   async function flushAll() {
     // Include edits made on other canvases while awaiting a slow request.
     do {
-      await Promise.all(Array.from(pending.keys(), key => flush(key)));
+      await Promise.all(Array.from(pending.keys(), flush));
     } while ([...pending.values()].some(save => save.inFlight || !save.failures));
     return pending.size === 0;
   }
@@ -105,7 +99,6 @@ export function createCanvasSaves() {
       if (!mounted) save.retireDraft?.();
     }
     pending.clear();
-    onDiscard?.(discarded);
     notify();
     return true;
   }
@@ -158,11 +151,6 @@ export function createCanvasSaves() {
       throw new Error('Failed to save canvas changes before unmount');
     },
     hasUnsavedChanges: (key?: string) => key === undefined ? pending.size > 0 : pending.has(key),
-    statusFor(key: string) {
-      const save = pending.get(key);
-      if (!save) return 'synced';
-      return save.failures && !save.inFlight ? 'error' : 'syncing';
-    },
     status: () => {
       for (const save of pending.values()) if (save.failures) return 'error';
       return pending.size ? 'syncing' : 'synced';

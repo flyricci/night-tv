@@ -10,7 +10,6 @@ import { showRecoveryPage, type Incident } from './recoveryPage.ts';
 import type { startDiagnostics } from './observability.ts';
 
 export function desktopRecovery(options: {
-  tracker?: import('./startup.ts').DesktopTracker;
   diagnostics: Pick<ReturnType<typeof startDiagnostics>,
     'incidentId' | 'exportArchive' | 'openLogs' | 'rendererGone' | 'rendererLoadFailed' | 'rendererHung' | 'serviceUnhealthy'>;
   Window: typeof BrowserWindow;
@@ -18,7 +17,6 @@ export function desktopRecovery(options: {
   manager: DesktopSidecarManager;
   locale: () => NativeLocale;
   shuttingDown: () => boolean;
-  prepareStorage?: (url: string, session: Electron.Session) => Promise<void>;
   publish: (url: string | null) => void;
   ready: () => void;
   rendererGone?: (reason: string) => void;
@@ -38,13 +36,12 @@ export function desktopRecovery(options: {
   });
 
   async function open(win: BrowserWindow, afterCanvasSave: ReturnType<typeof guardCanvasLeave>, {
-    closing, initialUrl, launch, loaded, splash,
+    closing, initialUrl, launch, splash,
   }: {
     splash?: string;
     closing?: () => boolean;
     initialUrl?: (origin: string) => string;
-    loaded?: () => void;
-    launch?: { sidecarReady(): void; failed(error: unknown): void };
+    launch?: { sidecarReady(): void; loaded(): void; failed(error: unknown): void };
   } = {}) {
     const live = () => !shuttingDown() && !closing?.() && !win.isDestroyed();
     // Only the first window has a launch. Until both milestones, failStartup
@@ -59,10 +56,8 @@ export function desktopRecovery(options: {
     let retrying: Promise<void> | undefined;
     let navigation = 0;
     function dismiss() {
-      const previous = page;
-      // Retire the modal before destroy() can synchronously emit 'closed'.
+      if (page && !page.isDestroyed()) page.destroy();
       page = undefined;
-      if (previous && !previous.isDestroyed()) previous.destroy();
     }
     function show(incident: Incident) {
       if (!live()) return;
@@ -71,10 +66,8 @@ export function desktopRecovery(options: {
       paused = true;
       const modal = showRecoveryPage(Window, dialogs, win, diagnostics, incident, locale(), retry, () => {
         if (!live() || page !== modal) return;
-        if (needsLoad) {
-          dispose();
-          win.destroy();
-        } else win.webContents.send('opentv:service-offline');
+        if (needsLoad) win.destroy();
+        else win.webContents.send('opentv:service-offline');
       });
       page = modal;
     }
@@ -88,16 +81,6 @@ export function desktopRecovery(options: {
     async function navigate(url: string, recovered: boolean) {
       const attempt = ++navigation;
       needsLoad = true;
-      if (options.prepareStorage && loadedUrl !== url) {
-        try {
-          await options.prepareStorage(url, win.webContents.session);
-        } catch {
-          // Do not accept new drafts on an origin we could not persist for the next launch.
-          if (live() && attempt === navigation && service.url === url && !paused) show({ type: 'Renderer', reason: 'load-failed' });
-          return;
-        }
-        if (!live() || attempt !== navigation || service.url !== url || paused) return;
-      }
       // Keep the route, never the old origin (including a //-prefixed pathname).
       const target = new URL(!loadedUrl && initialUrl ? initialUrl(url) : url);
       if (loadedUrl) {
@@ -123,7 +106,7 @@ export function desktopRecovery(options: {
       }
       if (!live() || attempt !== navigation) return;
       if (service.url !== url || paused) return;
-      if (!loadedUrl) loaded?.();
+      if (!loadedUrl) launch?.loaded();
       loadedUrl = url;
       needsLoad = false;
       options.ready();
@@ -171,7 +154,7 @@ export function desktopRecovery(options: {
       });
     }
 
-    const { dispose, resetBreaker } = guardRenderer(win, {
+    const resetBreaker = guardRenderer(win, {
       dialogs, locale, afterCanvasSave, active: live,
       reload() {
         needsLoad = true;
@@ -190,10 +173,6 @@ export function desktopRecovery(options: {
     });
     guardNavigation(win, () => service.url);
     watchDraftFrame(win, () => service.url);
-    void import('./blank-window.ts').then(({ guardBlankWindow }) =>
-      guardBlankWindow(win, () => live() && !paused && !needsLoad && service.url === loadedUrl ? loadedUrl : undefined,
-        reload, options.tracker),
-    ).catch(() => console.warn('Blank window probe unavailable'));
     win.on('closed', () => {
       if (launch && !loadedUrl) abandonedBoot = true;
       view = undefined;

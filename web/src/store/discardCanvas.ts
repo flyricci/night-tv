@@ -8,7 +8,7 @@ export function confirmAmbiguousSave(locale: AppState['locale']) {
 
 export function confirmCanvasDiscard(store: StoreApi<AppState>) {
   const state = store.getState();
-  return state.requestConfirmation(getTranslations(state.locale).canvasDraft.confirmDiscard);
+  return window.confirm(getTranslations(state.locale).canvasDraft.confirmDiscard);
 }
 
 export function discardCanvas(

@@ -1,5 +1,5 @@
 import { PortalContainer } from '../productRoot';
-import { Suspense, lazy, use, useCallback, useEffect, useRef, useState } from 'react';
+import { use, useCallback, useEffect, useRef, useState } from 'react';
 import { createTrackingEntryId, trackUiClick } from '../tracking/tracert';
 import { useElementViewed } from '../tracking/useElementViewed';
 import { useCanvasLeaveGuard } from './useCanvasLeaveGuard';
@@ -15,32 +15,18 @@ import { subscribeEvents } from '../api/sse';
 import { BillingProvider } from '../components/billing/Billing';
 import { ProjectActionsProvider } from '../components/chrome/ProjectActions';
 import { ProjectTabBar } from '../components/chrome/ProjectTabBar';
-import { VoiceEntry } from '../components/voice/VoiceEntry';
 import { LazyBoundary } from '../components/common/RouteBoundary';
-import { LoginNotice } from '../components/chrome/LoginNotice';
-import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { CanvasDraftRecovery } from '../components/chrome/CanvasDraftRecovery';
-import { LazyStyle } from '../components/common/LazyStyle';
-import focusStyles from '../components/modals/modal-dialog.css?inline';
 import { LazyModalHost } from '../components/modals/LazyModalHost';
-import { useUpdateReady } from '../components/updates/updateReady';
-const LazyUpdateReadyNotice = lazy(() => import('../components/updates/UpdateReadyNotice'));
 import { registerAppNavigate } from '../router/navigation';
 import { buildWorkspacePath, homeTabToPath, pathToHomeTab } from '../router/paths';
 import { useDocumentMeta } from '../seo/useDocumentMeta';
 import { BillingNotice } from '../components/common/BillingNotice';
 import { markCanvasPendingTemplateLayout } from '../components/canvas/useTemplateAutoLayout';
-import { ACCOUNT_CHANGE_KEY, confirmCanvasLeave, isCanvasDraftChecking, useAppStore, type HomeTab } from '../store/useAppStore';
+import { ACCOUNT_CHANGE_KEY, confirmCanvasLeave, useAppStore, type HomeTab } from '../store/useAppStore';
 import { useRuntimeConfig } from '../store/useRuntimeConfig';
 import { useI18n } from '../store/useI18n';
-import { templateMediaMessage } from '../i18n/template-media';
-import { registerTemplateMediaMessage } from '../utils/errorDisplay';
 import { isHostChromeMode } from '../utils/hostChrome';
-
-registerTemplateMediaMessage(templateMediaMessage);
-
-declare const __OPENTV_MOUNTED__: boolean;
-const mountedBuild = typeof __OPENTV_MOUNTED__ !== 'undefined' && __OPENTV_MOUNTED__;
 
 const HOST_HOME_VIEWS = new Set<HomeTab>([
   'home',
@@ -64,16 +50,7 @@ export function RootLayout() {
   const activeProjectId = useAppStore((s) => s.activeProjectId);
   const locale = useAppStore((s) => s.locale);
   const modal = useAppStore((s) => s.modal);
-  const confirmation = useAppStore(s => s.confirmation);
   const toasts = useAppStore((s) => s.toasts);
-  const checkingDraft = useAppStore(s => s.route === 'workspace' && isCanvasDraftChecking(s));
-  const [showDraftNotice, setShowDraftNotice] = useState(false);
-  useEffect(() => {
-    if (!checkingDraft) return setShowDraftNotice(false);
-    const timer = window.setTimeout(() => setShowDraftNotice(true), 300);
-    return () => window.clearTimeout(timer);
-  }, [checkingDraft]);
-  const draftNotice = checkingDraft && showDraftNotice;
   const canLogin = useAppStore(s => s.canLogin);
   const t = useI18n();
   const sessionExpired = useAppStore((s) => s.sessionExpired && s.accountStatus?.signedIn);
@@ -111,13 +88,11 @@ export function RootLayout() {
   const redo = useAppStore((s) => s.redo);
   const importProjectZip = useAppStore((s) => s.importProjectZip);
   const pushToast = useAppStore((s) => s.pushToast);
-  const updateReady = useUpdateReady();
 
   const [isBundleDragOver, setIsBundleDragOver] = useState(false);
   const bundleDragDepthRef = useRef(0);
 
   const hosted = Boolean(use(PortalContainer));
-  const voiceEnabled = useAppStore(s => s.runtimeConfig.killSwitches?.openSkydive !== false);
   useRuntimeConfig(hosted);
   const hostChrome = !hosted && isHostChromeMode();
 
@@ -186,7 +161,7 @@ export function RootLayout() {
       setTheme(initialTheme, { persist: false });
     }
 
-    void bootstrap(initialParams?.get('projectId') ? 'local' : undefined).then(async () => {
+    void bootstrap().then(async () => {
       if (disposed) return;
       const pid = initialParams?.get('projectId');
       const cid = initialParams?.get('canvasId') ?? undefined;
@@ -302,7 +277,6 @@ export function RootLayout() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target?.closest('[role="alertdialog"]')) return;
       const isEditable = Boolean(
         target &&
           (target.tagName === 'INPUT' ||
@@ -331,7 +305,7 @@ export function RootLayout() {
         }
       }
 
-      if (route !== 'workspace' || isEditable || !isMod || isCanvasDraftChecking(useAppStore.getState())) return;
+      if (route !== 'workspace' || isEditable || !isMod) return;
       if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
         e.preventDefault();
         undo();
@@ -522,35 +496,15 @@ export function RootLayout() {
         </BillingProvider>
       </ProjectActionsProvider>
 
-      <LazyStyle id="desktop-focus" css={focusStyles} />
       <LazyModalHost />
-      {confirmation && (
-        <ConfirmDialog
-          open disablePointerDismissal title={t.app.confirm} description={<span className="otv-confirm-message">{confirmation.message}</span>}
-          confirmLabel={t.app.confirm} cancelLabel={t.app.cancel} closeLabel={t.app.close}
-          confirmVariant="primary" testId="app-confirmation" finalFocusRef={{ current: confirmation.trigger }}
-          onConfirm={() => confirmation.finish(true)} onCancel={() => confirmation.finish(false)}
-        />
-      )}
-      {!mountedBuild && !hosted && <CanvasDraftRecovery />}
-      {!mountedBuild && !hosted && <LoginNotice />}
-      {!hosted && updateReady && (!updateReady.dismissed || updateReady.exhausted) && (
-        <Suspense fallback={null}>
-          <LazyUpdateReadyNotice key={updateReady.version} update={updateReady} />
-        </Suspense>
-      )}
-      {!hosted && voiceEnabled && <VoiceEntry />}
+      {!hosted && <CanvasDraftRecovery />}
 
-      {(draftNotice || toasts.length > 0) && (
+      {toasts.length > 0 && (
         <div
           className="otv-toast-stack"
           role="region"
           aria-label={locale === 'zh-CN' ? '通知消息' : 'Notifications'}
         >
-          {draftNotice && (
-            <Alert className="otv-toast" compact variant="info" role="status" data-testid="canvas-draft-checking"
-              description={t.canvasDraft.checking} />
-          )}
           {toasts.map((toast) => (
             <Alert
               key={toast.id}
