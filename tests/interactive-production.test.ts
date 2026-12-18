@@ -322,7 +322,7 @@ test('routes forward sanitized provider 400 and 401 errors clearly (P1 #7)', asy
   });
   await service.saveStory(projectId, story);
 
-  const res400 = await app.request(`/api/projects/${projectId}/interactive/${story.id}/generate-node`, {
+  const res400 = await app.request(`/studio/api/projects/${projectId}/interactive/${story.id}/generate-node`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ nodeId: start.id, target: 'image' }),
@@ -331,7 +331,7 @@ test('routes forward sanitized provider 400 and 401 errors clearly (P1 #7)', asy
   const body400 = await res400.json() as { error: string };
   assert.match(body400.error, /8s duration/);
 
-  const res401 = await app.request(`/api/projects/${projectId}/interactive/${story.id}/generate-node`, {
+  const res401 = await app.request(`/studio/api/projects/${projectId}/interactive/${story.id}/generate-node`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ nodeId: start.id, target: 'video' }),

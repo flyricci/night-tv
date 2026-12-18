@@ -1,4 +1,3 @@
-import { enRemakeInput } from './remake-input.ts';
 export const en = {
   agentFeedback: {
     destinationChanged: 'The canvas or session changed. Return to the original conversation to continue.',
@@ -56,6 +55,7 @@ export const en = {
     tagline: 'Local-First · Agent-Native Infinite-Canvas AI Video & Short Drama Studio',
     home: 'Create',
     adaptDrama: 'Drama Adapt',
+    interactiveFilm: 'Interactive Film',
     backToCreate: 'Back to Create',
     projects: 'Projects',
     assets: 'Assets',
@@ -399,10 +399,9 @@ export const en = {
   remake: {
     studio: {
       title: 'Drama adaptation',
-      subtitle: 'Paste a link to a hit short drama. AI helps you break down the plot, reimagine the characters and create your own drama.',
+      subtitle: 'Turn a video or story into a short drama.',
       sources: 'Source material',
       kind: { url: 'Video link', story: 'Story', sample: 'Samples', upload: 'Upload' },
-      ...enRemakeInput,
       urlHint: 'Paste a video link or share text from Douyin, Bilibili, YouTube or Xiaohongshu',
       invalidUrl: 'No valid link found. Include http:// or https:// in the address.',
       clearUrl: 'Clear link',
@@ -420,7 +419,7 @@ export const en = {
       reused: 'You can reuse the existing breakdown of “{title}”.', reuse: 'Reuse breakdown', again: 'Analyze again',
       limit: 'Final video up to {seconds}s', submit: 'Analyze', analyzing: 'Analyzing…',
       readingVideo: 'Analyzing the characters, twists and ending…', readingStory: 'Analyzing the story and characters…',
-      failed: 'Analysis failed. Check your source or try again later.',
+      readingSample: 'Extracting keyframes and analyzing the plot…', failed: 'Analysis failed. Check your source or try again later.',
       reusedToast: 'Reused the previous breakdown at no extra cost.', success: 'Found {people} characters and {ideas} adaptation ideas',
       historyError: 'Could not load recent breakdowns',
       empty: 'No breakdowns yet', emptyHint: 'Return here to continue after your first breakdown.',
@@ -491,7 +490,6 @@ export const en = {
       linkLabel: 'Drama link',
       linkPlaceholder: 'Paste a Douyin / Bilibili / YouTube / Xiaohongshu link, or a direct video URL',
       linkReady: 'Link import is ready for Douyin, Bilibili, YouTube, Xiaohongshu, and direct video URLs.',
-      linkAutoSetup: 'The video importer will be prepared automatically on first use.',
       linkNoYtDlp: 'yt-dlp was not found, so platform links cannot be resolved yet. Direct MP4 / MOV / WebM URLs still work.',
       linkUnsupported: 'Link import is not available in this environment. Upload the video instead.',
       linkChecking: 'Checking link import support…',
@@ -754,7 +752,7 @@ export const en = {
       network: 'Cannot reach the local server. Make sure it is running, then retry.',
       MEDIA_TOO_LARGE: 'This file is over the size limit. Compress it and try again.',
       UNSAFE_URL: 'Provide a public http or https video link.',
-      YT_DLP_REQUIRED: 'Could not prepare the video importer. Retry, use a direct video link or upload the file.',
+      YT_DLP_REQUIRED: 'Platform links need yt-dlp installed. You can also use a direct video URL or upload a file.',
       DOWNLOAD_TIMEOUT: 'The video download timed out. Retry later or upload the file instead.',
       DOWNLOAD_FAILED: 'The video could not be downloaded. Try a direct MP4 URL or upload the file.',
       INVALID_UPLOAD: 'The upload was not accepted. Choose the file again.',

@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { isInteractiveWorkflowTemplate } from '../../shared/interactive-cms.ts';
 import { ensureNonOverlappingLayout } from '../../shared/canvas-graph.ts';
 import type {
   AspectRatio,
@@ -23,6 +24,7 @@ import {
   type PrismTemplateCatalogStatus,
 } from './prism-templates.ts';
 import { ProjectStore, writeJsonAtomic } from './store.ts';
+import { createInteractivePrismCatalog, listInteractiveWorkflowTemplates, listInteractiveWorkflowTemplatesWithStatus, localizeWorkflowTemplate } from './templates-interactive.ts';
 
 export const BUILTIN_WORKFLOW_TEMPLATES: WorkflowTemplate[] = [
   {
@@ -508,26 +510,6 @@ async function cloneAndRemapTemplateGraph(template: WorkflowTemplate, providers?
   return { nodes: laidOutNodes, edges, ...routing?.report(laidOutNodes) };
 }
 
-function localizeTemplate(template: WorkflowTemplate, locale?: string): WorkflowTemplate {
-  if (!locale || !template.i18n) return template;
-  const trimmed = locale.trim();
-  const base = trimmed.split('-')[0]?.toLowerCase();
-  const entry =
-    template.i18n[trimmed] ??
-    Object.entries(template.i18n).find(
-      ([key]) => key.toLowerCase() === trimmed.toLowerCase() || (base && key.toLowerCase().startsWith(`${base}-`)),
-    )?.[1];
-  if (!entry) return template;
-  return {
-    ...template,
-    name: entry.name || template.name,
-    description: entry.description || template.description,
-    badge: entry.badge ?? template.badge,
-    posterTag: entry.posterTag ?? template.posterTag,
-    tags: entry.tags?.length ? entry.tags : template.tags,
-  };
-}
-
 export interface ListTemplatesOptions {
   locale?: string;
   refresh?: boolean;
@@ -536,14 +518,13 @@ export interface ListTemplatesOptions {
 export class TemplateStore {
   readonly templatesPath: string;
   readonly prismCatalog: PrismTemplateCatalog;
+  readonly interactivePrismCatalog: PrismTemplateCatalog | null;
   private readonly syncErrorContext = new AsyncLocalStorage<{ syncError: string | null }>();
 
-  constructor(templatesPath?: string, prismCatalog?: PrismTemplateCatalog | PrismTemplateCatalogOptions) {
+  constructor(templatesPath?: string, prismCatalog?: PrismTemplateCatalog | PrismTemplateCatalogOptions, interactivePrismCatalog?: PrismTemplateCatalog | PrismTemplateCatalogOptions) {
     this.templatesPath = path.resolve(templatesPath ?? getTemplatesFilePath());
-    this.prismCatalog =
-      prismCatalog instanceof PrismTemplateCatalog
-        ? prismCatalog
-        : new PrismTemplateCatalog(prismCatalog);
+    this.prismCatalog = prismCatalog instanceof PrismTemplateCatalog ? prismCatalog : new PrismTemplateCatalog(prismCatalog);
+    this.interactivePrismCatalog = createInteractivePrismCatalog(this.prismCatalog, interactivePrismCatalog);
   }
 
   private async readCustomTemplates(): Promise<WorkflowTemplate[]> {
@@ -606,7 +587,7 @@ export class TemplateStore {
     if (ctx) {
       ctx.syncError = prismResult.syncError;
     }
-    const prism = prismResult.templates;
+    const prism = prismResult.templates.filter((t) => !isInteractiveWorkflowTemplate(t));
 
     // Merge priority: user custom > Prism CMS published.
     // Repository & inline built-in starters act strictly as offline fallbacks when Prism returns none,
@@ -615,9 +596,9 @@ export class TemplateStore {
     const seen = new Set<string>();
     const add = (list: WorkflowTemplate[], shouldLocalize: boolean) => {
       for (const item of list) {
-        if (!item?.id || seen.has(item.id)) continue;
+        if (!item?.id || seen.has(item.id) || isInteractiveWorkflowTemplate(item)) continue;
         seen.add(item.id);
-        merged.push(shouldLocalize ? localizeTemplate(item, locale) : item);
+        merged.push(shouldLocalize ? localizeWorkflowTemplate(item, locale) : item);
       }
     };
 
@@ -632,19 +613,28 @@ export class TemplateStore {
     return category ? merged.filter((t) => t.category === category) : merged;
   }
 
-  async getTemplate(id: string, opts: ListTemplatesOptions = {}): Promise<WorkflowTemplate | undefined> {
-    const all = await this.listTemplates(undefined, opts);
-    const direct = all.find((t) => t.id === id);
-    if (direct) return direct;
+  listInteractiveTemplates(opts: ListTemplatesOptions = {}): Promise<WorkflowTemplate[]> {
+    return listInteractiveWorkflowTemplates(this.interactivePrismCatalog, this.prismCatalog, opts);
+  }
 
+  listInteractiveTemplatesWithStatus(opts: ListTemplatesOptions = {}): Promise<{ templates: WorkflowTemplate[]; syncError: string | null }> {
+    return listInteractiveWorkflowTemplatesWithStatus(this.interactivePrismCatalog, this.prismCatalog, opts);
+  }
+
+  async getInteractiveTemplate(id: string, opts: ListTemplatesOptions = {}): Promise<WorkflowTemplate | undefined> {
+    return (await this.listInteractiveTemplates(opts)).find((t) => t.id === id);
+  }
+
+  async getTemplate(id: string, opts: ListTemplatesOptions = {}): Promise<WorkflowTemplate | undefined> {
+    const direct = (await this.listTemplates(undefined, opts)).find((t) => t.id === id);
+    if (direct) return direct;
     // Keep legacy repository/built-in starters resolvable by explicit ID (e.g. DSH deep links
     // and existing project/template references) even when omitted from online catalog listings.
     const locale = opts.locale ?? 'zh-CN';
-    const repository = await this.readRepositoryTemplates(opts.refresh);
-    const repoMatch = repository.find((t) => t.id === id);
-    if (repoMatch) return localizeTemplate(repoMatch, locale);
+    const repoMatch = (await this.readRepositoryTemplates(opts.refresh)).find((t) => t.id === id && !isInteractiveWorkflowTemplate(t));
+    if (repoMatch) return localizeWorkflowTemplate(repoMatch, locale);
     const builtinMatch = TemplateStore.builtinTemplates().find((t) => t.id === id);
-    return builtinMatch ? localizeTemplate(builtinMatch, locale) : undefined;
+    return builtinMatch ? localizeWorkflowTemplate(builtinMatch, locale) : undefined;
   }
 
   async getCatalogStatus(): Promise<PrismTemplateCatalogStatus> {

@@ -313,13 +313,13 @@ async function optimizeShareMediaBytes(
 }
 
 function buildShareMetaHtml(title: string, description: string, coverUrl?: string) {
-  const fullTitle = `${title} · OpenDesign TV`;
+  const fullTitle = `${title} · Night TV`;
   const safeTitle = escapeHtmlAttr(fullTitle);
   const safeDesc = escapeHtmlAttr(description);
   const ogImage = safeHttpsUrl(coverUrl);
   const tags = [
     '<meta property="og:type" content="website">',
-    '<meta property="og:site_name" content="OpenDesign TV">',
+    '<meta property="og:site_name" content="Night TV">',
     `<meta property="og:title" content="${safeTitle}">`,
     `<meta property="og:description" content="${safeDesc}">`,
     `<meta name="description" content="${safeDesc}">`,
@@ -395,7 +395,7 @@ export async function buildInteractiveShareBundle(
   if (totalBytes > MAX_INTERACTIVE_SHARE_BYTES) {
     const mb = (totalBytes / (1024 * 1024)).toFixed(1);
     throw Object.assign(
-      new Error(`Interactive share bundle (${mb} MB) exceeds the 50 MB cloud share limit. Shorten or compress large clips before sharing.`),
+      new Error(`Interactive share bundle (${mb} MB) exceeds the 50 MB share limit. Shorten or compress large clips before sharing.`),
       { status: 400, code: 'SHARE_BUNDLE_TOO_LARGE' },
     );
   }

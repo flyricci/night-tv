@@ -1,4 +1,3 @@
-import { amrHeaders } from '../providers/amr-request.ts';
 import { activeCharge } from './charge.ts';
 import { mayUseCredits } from '../../shared/agent-action.ts';
 import { agentProviderModelId } from '../../shared/agent-model-id.ts';
@@ -194,8 +193,7 @@ async function responseError(response: Response, account: boolean): Promise<Agen
   if (response.status === 429 || response.status === 503) {
     return new AgentTurnError('rate_limited', error.message);
   }
-  return Object.assign(new AgentTurnError('model_unavailable', 'Model request failed (HTTP ' + response.status + ').'),
-    { policyCategory: error.policyCategory });
+  return new AgentTurnError('model_unavailable', 'Model request failed (HTTP ' + response.status + ').');
 }
 
 function summary(result: { content?: Array<{ type: string; text?: string }> }, maxLen = 400): string {
@@ -276,9 +274,6 @@ async function executeTurn(turn: PiTurn): Promise<void> {
         throw failure;
       }
       signal.throwIfAborted();
-      if (source.id === 'opentv-vela') {
-        for (const [name, value] of Object.entries(amrHeaders(url))) headers.set(name, value);
-      }
       const response = await fetch(input, { ...init, headers, redirect: 'error' });
       if (!response.ok) {
         failure = await responseError(response, source.id === 'opentv-vela');

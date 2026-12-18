@@ -15,6 +15,8 @@ import {
   CommunityPage,
   HomePage,
   HomeShell,
+  InteractiveHubPage,
+  InteractiveWorkspacePage,
   McpPage,
   NotFoundPage,
   ParamsPage,
@@ -87,6 +89,7 @@ export const appRoutes: RouteObject[] = [
           { path: 'canvas/:canvasId?', element: <CanvasPage /> },
           { path: 'storyboard/:canvasId?', element: <StoryboardPage /> },
           { path: 'params/:canvasId?', element: <ParamsPage /> },
+          { path: 'interactive/:canvasId?', element: <InteractiveWorkspacePage /> },
         ],
       },
       {
@@ -94,6 +97,7 @@ export const appRoutes: RouteObject[] = [
         children: [
           { index: true, element: <HomePage /> },
           { path: 'remake', element: <RemakePage /> },
+          { path: 'interactive', element: <InteractiveHubPage /> },
           { path: 'projects', element: <ProjectsPage /> },
           { path: 'assets', element: <AssetsPage /> },
           { path: 'mcp-hub', element: <McpPage /> },

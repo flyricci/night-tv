@@ -7,7 +7,6 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { isSafeRelativeAssetPath } from '../shared/asset-urls.ts';
-import { BRAND } from '../shared/brand.ts';
 import {
   buildInteractivePrismTags,
   encodeInteractiveTopologyWorkflow,
@@ -561,7 +560,7 @@ export async function packInteractiveTemplate(
   const modes = collectBranchModes(packedStory);
   const kind: InteractiveTemplateKind = opts.kind ?? 'playable';
   const difficulty: InteractiveTemplateDifficulty = opts.difficulty ?? 'intermediate';
-  const author = opts.author?.trim() || BRAND.displayName;
+  const author = opts.author?.trim() || 'OpenDesign TV';
 
   const tagsZh = buildInteractivePrismTags({
     genre: opts.genre,

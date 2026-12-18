@@ -24,4 +24,6 @@ export function mountLazyInteractive(app: Hono, load: ReturnType<typeof lazyInte
     app.all(`${prefix}/projects/:projectId/interactive`, dispatch);
     app.all(`${prefix}/projects/:projectId/interactive/*`, dispatch);
   }
+  // Public share player (mobile playable, GET only inside the handler).
+  app.all('/studio/play/*', dispatch);
 }

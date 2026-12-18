@@ -169,6 +169,7 @@ import {
   parseUiPreferenceSource,
 } from '../shared/ui-preferences.ts';
 import { lazyRemake, mountLazyRemake } from './remake/lazy.ts';
+import { lazyInteractive, mountLazyInteractive } from './interactive/lazy.ts';
 import { HttpJobs, archiveDisposition, operationFailure, type JobLimits } from './workflows/http-jobs.ts';
 import { editorDimensions, editorRenderSettings } from './workflows/editor-render.ts';
 import { NodeValidationError, WorkflowExecutor } from './workflows/executor.ts';
@@ -585,6 +586,8 @@ export async function createServer(
     api.on('GET', ['/projects', '/assets', '/analytics/usage', '/agent/tasks'], scopeProjects);
     api.on('POST', ['/projects', '/projects/link', '/projects/import', '/projects/from-template'], scopeProjects);
     app.use('/api/remake/*', scopeProjects);
+    app.use(`${standaloneApiPrefix}/interactive/*`, scopeProjects);
+    app.use(`${hostedApiPrefix}/interactive/*`, scopeProjects);
   }
   api.use('/projects/:id/*', async (c, next) => {
     // Hono also matches creation endpoints as :id. Neither has an existing project.
@@ -3771,20 +3774,16 @@ export async function createServer(
       peer: peerSocket(c),
       canAccessProject: options.canAccessProject ? id => canReadProject(c, id) : undefined,
       eventsShutdown: eventsShutdown.signal,
-      store,
-      executor,
-      providers,
-      templateStore,
-      adaptService,
+      store, executor, providers, templateStore, adaptService,
       onProjectCreated: watchCreatedProject,
-      skillStore,
-      agentRuntime,
-      tracker,
+      skillStore, agentRuntime, tracker,
     });
   });
 
   mountLazyRemake(app, remake);
-
+  mountLazyInteractive(app, lazyInteractive({
+    store, providers, templateStore, canAccessProject: options.canAccessProject ? canReadProject : undefined,
+  }));
   registerExamplePreviews(app);
 
   // ==================== STATIC WEB UI & SPA FALLBACK ====================

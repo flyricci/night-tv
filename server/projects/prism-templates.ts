@@ -1,4 +1,3 @@
-import { BRAND } from '../../shared/brand.ts';
 import { managedTemplateCache, pruneCache } from '../storage-maintenance.ts';
 import { API_ENV, endpoints, isProductionHost } from '../../shared/api-environment.ts';
 import { createHash } from 'node:crypto';
@@ -93,16 +92,6 @@ function resolvePrismMode(
 
 function sha256Hex(buf: Buffer): string {
   return createHash('sha256').update(buf).digest('hex');
-}
-
-export async function downloadTemplateBytes(
-  url: string, maxBytes: number, signal?: AbortSignal, fetcher = globalThis.fetch,
-) {
-  const timeout = AbortSignal.timeout(BUNDLE_TIMEOUT_MS);
-  const response = await fetcher(url, {
-    redirect: 'error', credentials: 'omit', signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-  });
-  return readBoundedResponse(response, maxBytes);
 }
 
 export async function readBoundedResponse(response: Response, maxBytes: number): Promise<Buffer> {
@@ -203,7 +192,7 @@ export async function loadRepositoryTemplates(
         tags: Array.isArray(raw.tags) ? raw.tags : [],
         builtin: true,
         source: 'repository',
-        author: raw.author ?? BRAND.displayName,
+        author: raw.author ?? 'OpenDesign TV',
         badge: raw.badge,
         estCost: raw.estCost,
         nodeCount: raw.nodeCount ?? (Array.isArray(raw.nodes) ? raw.nodes.length : 0),
@@ -535,7 +524,11 @@ export class PrismTemplateCatalog {
       throw new Error(`Refused untrusted template bundle URL for "${id}": ${targetUrl}`);
     }
 
-    const bytes = await downloadTemplateBytes(targetUrl, maxBytes, signal, this.fetcher);
+    const res = await this.fetcher(targetUrl, {
+      redirect: 'error',
+      signal: AbortSignal.any([AbortSignal.timeout(BUNDLE_TIMEOUT_MS), ...(signal ? [signal] : [])]),
+    });
+    const bytes = await readBoundedResponse(res, maxBytes);
     if (bundleBytes && bytes.length !== bundleBytes) {
       throw new Error(
         `Template "${id}" bundle size mismatch (got ${bytes.length}, expected ${bundleBytes})`,

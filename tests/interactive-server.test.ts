@@ -28,7 +28,7 @@ async function setup(context: TestContext) {
   const projectId = project.id;
   const app = new Hono();
   const service = registerInteractiveRoutes(app, { store });
-  const base = `/api/projects/${projectId}/interactive`;
+  const base = `/studio/api/projects/${projectId}/interactive`;
   const request = (route: string, data?: unknown, method = data === undefined ? 'GET' : 'POST') =>
     app.request(route, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
   async function json(route: string, data?: unknown, method?: string) {
@@ -42,7 +42,7 @@ async function setup(context: TestContext) {
 
 test('interactive REST creates a featured story, preserves versions and scopes project discovery', async context => {
   const { store, projectId, base, request, json, service } = await setup(context);
-  const { templates } = await json('/api/interactive/templates');
+  const { templates } = await json('/studio/api/interactive/templates');
   assert.equal(templates.find((item: { featured: boolean }) => item.featured).id, sample.templateId);
   const { story, validation } = await json(base, sample);
   assert.equal(validation.valid, true);
@@ -57,14 +57,14 @@ test('interactive REST creates a featured story, preserves versions and scopes p
   assert.equal(next.story.storyVersion, 2);
   const { project } = await store.createProject({ name: '另一部' });
   await service.createStory(project.id, { mode: 'blank' });
-  const { stories } = await json('/api/interactive/stories');
+  const { stories } = await json('/studio/api/interactive/stories');
   assert.equal(stories.length, 2);
   const summary = stories.find((item: { projectId: string }) => item.projectId === projectId);
   assert.equal(summary.projectName, '车站');
   assert.equal(summary.publishable, true);
   assert.equal(summary.errorCount, 0);
   assert.deepEqual((await json(base)).stories, [summary]);
-  const scoped = await store.withProjectAccess(key => key === projectId, () => json('/api/interactive/stories'));
+  const scoped = await store.withProjectAccess(key => key === projectId, () => json('/studio/api/interactive/stories'));
   assert.deepEqual(scoped.stories, [summary]);
   assert.equal((await json(`${route}/validate`, { maxStatesBudget: 1 })).validation.budgetExceeded, true);
   assert.equal((await json(`${route}/simulate`, { enumerateAll: true })).simulation.reachableEndingIds.length, 3);
@@ -78,7 +78,7 @@ test('interactive REST creates a featured story, preserves versions and scopes p
 
 test('project and canvas misses return 404 without masking unrelated provider failures', async context => {
   const { store, projectId, base, request, service } = await setup(context);
-  assert.equal((await request('/api/projects/missing-project/interactive')).status, 404);
+  assert.equal((await request('/studio/api/projects/missing-project/interactive')).status, 404);
   assert.equal((await request(`${base}/import-canvas`, { canvasId: 'missing-canvas' })).status, 404);
   const app = new Hono();
   const unavailable = async () => { throw new Error('Model not found'); };
@@ -379,7 +379,7 @@ test('P0/P1 hardening: canAccessProject scopes GET /interactive/stories, hosted 
   });
 
   // Cross-project list must only return allowed project's stories
-  const listRes = await scopedApp.request('/api/interactive/stories');
+  const listRes = await scopedApp.request('/studio/api/interactive/stories');
   assert.equal(listRes.status, 200);
   const { stories } = (await listRes.json()) as { stories: Array<{ projectId: string }> };
   assert.equal(stories.length, 1);
@@ -445,7 +445,7 @@ test('lazyInteractive shares the in-flight router and retries after a failed ini
   const retry = load();
   assert.notStrictEqual(retry, first);
   const { app } = await retry;
-  assert.equal((await app.request('/api/interactive/templates')).status, 200);
+  assert.equal((await app.request('/studio/api/interactive/templates')).status, 200);
   assert.strictEqual(load(), retry);
 });
 
@@ -460,7 +460,7 @@ test('mountLazyInteractive serves both API prefixes and enforces project access'
   const request = (route: string, data?: unknown, method = data === undefined ? 'GET' : 'POST') =>
     app.request(route, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
 
-  for (const prefix of ['/api', '/api/opentv']) {
+  for (const prefix of ['/studio/api', '/api/opentv']) {
     const templates = await request(`${prefix}/interactive/templates`);
     assert.equal(templates.status, 200);
     assert.equal((await templates.json()).templates.find((item: { featured: boolean }) => item.featured).id, sample.templateId);
@@ -468,18 +468,18 @@ test('mountLazyInteractive serves both API prefixes and enforces project access'
   const created = await request(`/api/opentv/projects/${projectId}/interactive`, sample);
   assert.equal(created.status, 201);
   const { story } = await created.json();
-  const listed = await request(`/api/projects/${projectId}/interactive`);
+  const listed = await request(`/studio/api/projects/${projectId}/interactive`);
   assert.equal(listed.status, 200);
   assert.deepEqual((await listed.json()).stories.map((item: { id: string }) => item.id), [story.id]);
   const fetched = await request(`/api/opentv/projects/${projectId}/interactive/${story.id}`);
   assert.equal(fetched.status, 200);
   assert.equal((await fetched.json()).story.id, story.id);
 
-  assert.equal((await request(`/api/projects/${secretProject.id}/interactive`)).status, 404);
+  assert.equal((await request(`/studio/api/projects/${secretProject.id}/interactive`)).status, 404);
   assert.equal((await request(`/api/opentv/projects/${secretProject.id}/interactive`)).status, 404);
-  assert.equal((await request(`/api/projects/${secretProject.id}/interactive/${story.id}`)).status, 404);
+  assert.equal((await request(`/studio/api/projects/${secretProject.id}/interactive/${story.id}`)).status, 404);
   assert.equal((await request(`/api/opentv/projects/${secretProject.id}/interactive/${story.id}`)).status, 404);
-  const all = await request('/api/interactive/stories');
+  const all = await request('/studio/api/interactive/stories');
   assert.equal(all.status, 200);
   assert.deepEqual((await all.json()).stories.map((item: { projectId: string }) => item.projectId), [projectId]);
 });

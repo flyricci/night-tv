@@ -364,9 +364,15 @@ export class InteractiveStoryService {
     if (!this.templateStore) {
       return { templates: [...INTERACTIVE_TEMPLATES], syncError: null };
     }
-    const { templates: cmsCards, syncError } = await this.templateStore
-      .listInteractiveTemplatesWithStatus({ locale: opts.locale, refresh: opts.refresh })
-      .catch((error) => {
+    // Night TV: never let a slow CMS catalog block the hub; built-in
+    // templates render first and CMS cards merge on a later load.
+    const cmsLookup = this.templateStore
+      .listInteractiveTemplatesWithStatus({ locale: opts.locale, refresh: opts.refresh });
+    const { templates: cmsCards, syncError } = await Promise.race([
+      cmsLookup,
+      new Promise<{ templates: []; syncError: string }>(resolve =>
+        setTimeout(() => resolve({ templates: [], syncError: 'cms_timeout' }), 8_000).unref()),
+    ]).catch((error) => {
         // fail-open: fall back to bundled built-in interactive templates if CMS lookup fails.
         return {
           templates: [],
@@ -489,7 +495,10 @@ export class InteractiveStoryService {
   async createStory(projectId: string, input: z.infer<typeof createSchema>, signal?: AbortSignal) {
     const { mode, title, templateId, scriptText, sourceCanvasId, aspectRatio, renderVideos } = createSchema.parse(input);
     const options = { projectId, title, sourceCanvasId, aspectRatio, storyId: `story-${randomUUID()}` };
-    if (mode === 'template' && templateId && this.templateStore) {
+    // Built-in templates instantiate locally; only CMS-only ids need the
+    // network catalog (slow from some regions, and never for a builtin).
+    if (mode === 'template' && templateId && this.templateStore &&
+        !INTERACTIVE_TEMPLATES.some(item => item.id === templateId)) {
       const cmsTemplate = await this.templateStore.getInteractiveTemplate(templateId).catch(() => {
         // fail-open: fall back to built-in interactive templates if CMS lookup fails.
         return undefined;

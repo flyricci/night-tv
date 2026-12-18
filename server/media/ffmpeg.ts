@@ -1184,7 +1184,7 @@ export interface DetectRemakeShotsResult {
 
 // Reject playlists, concat scripts and network protocols before any untrusted
 // file is passed to a decoder. FFprobe sniffs contents independently of the suffix.
-const remakeFormats = {
+export const remakeFormats = {
   image: 'png_pipe,jpeg_pipe,webp_pipe',
   video: 'mov,mp4,m4a,3gp,3g2,mj2,matroska,webm',
   audio: 'mp3,wav,ogg,aac,flac,mov,mp4,m4a,3gp,3g2,mj2,matroska,webm',
@@ -1597,6 +1597,8 @@ export async function renderStillKenBurnsClip(
     'format=yuv420p',
   ].join(',');
 
+  const encoderArgs = await videoEncoderArgs(ffmpeg, width, height, fps);
+
   try {
     await runFfmpeg(ffmpeg, [
       '-y',
@@ -1618,12 +1620,7 @@ export async function renderStillKenBurnsClip(
       '0:v:0',
       '-map',
       '1:a:0',
-      '-c:v',
-      'libx264',
-      '-preset',
-      'fast',
-      '-crf',
-      '20',
+      ...encoderArgs,
       '-pix_fmt',
       'yuv420p',
       '-c:a',
@@ -1663,12 +1660,7 @@ export async function renderStillKenBurnsClip(
       '0:v:0',
       '-map',
       '1:a:0',
-      '-c:v',
-      'libx264',
-      '-preset',
-      'fast',
-      '-crf',
-      '20',
+      ...encoderArgs,
       '-pix_fmt',
       'yuv420p',
       '-c:a',

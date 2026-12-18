@@ -5,8 +5,9 @@ import { Hono, type Context } from 'hono';
 import { loopbackPort } from '../request-guard.ts';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
-import { LinkPreviews } from './link-preview.ts';
 import { checkSize, MAX_UPLOAD_BYTES, RemakeError } from './url-ingest.ts';
+import { LinkPreviews } from './link-preview.ts';
+import { isStudioAuthenticated, loginRequiredBody } from '../studio-auth.ts';
 import type { ProjectStore } from '../projects/store.ts';
 import type { ProviderService } from '../providers/store.ts';
 import { AdaptService } from './adapt.ts';
@@ -404,15 +405,21 @@ export function registerRemakeRoutes(app: Hono, opts: RegisterRemakeRoutesOption
     const sessions = await adaptService.listSessions();
     return c.json({ sessions });
   });
-  // A hosted process has no per-user preview store. Never share receipts or slots.
-  const previews = opts.hosted ? undefined : opts.previews ?? new LinkPreviews();
+  // Pasted-link preview: server fetches an external URL, so it requires
+  // the Night TV studio login even though browsing is public. Upstream
+  // disables this in mounted mode; here login replaces that blanket ban.
+  const previews = opts.previews ?? new LinkPreviews();
+  const requireStudioLogin = async (c: Context) =>
+    (await isStudioAuthenticated(c.req.raw)) ? null : c.json(loginRequiredBody, 401);
   api.post('/adapt/link-preview', async c => {
-    if (!previews) return c.json({ code: 'PREVIEW_UNAVAILABLE' }, 403);
-    const { videoUrl } = z.object({ videoUrl: text.min(1) }).strict().parse(await json(c));
+    const denied = await requireStudioLogin(c);
+    if (denied) return denied;
+    const { videoUrl } = z.object({ videoUrl: text.min(1).max(4096) }).strict().parse(await json(c));
     return c.json(await previews.prepare(videoUrl, c.req.raw.signal));
   });
   api.delete('/adapt/link-preview/:id', async c => {
-    if (!previews) return c.json({ code: 'PREVIEW_UNAVAILABLE' }, 403);
+    const denied = await requireStudioLogin(c);
+    if (denied) return denied;
     await previews.release(z.string().uuid().parse(c.req.param('id')));
     return c.body(null, 204);
   });
@@ -421,11 +428,15 @@ export function registerRemakeRoutes(app: Hono, opts: RegisterRemakeRoutesOption
   });
   api.post('/adapt/analyze', async c => {
     const { fields, videoFile } = await input(c, true);
-    const { previewId, ...parsed } = analyzeAdaptSchema.extend({ previewId: z.string().uuid().optional() }).parse(fields);
+    const { previewId, ...parsed } = analyzeAdaptSchema
+      .extend({ previewId: z.string().uuid().optional() }).parse(fields);
     if (previewId && !parsed.videoUrl) throw new RemakeError(400, 'INVALID_INPUT', 'Missing preview URL.');
+    if (previewId) {
+      const denied = await requireStudioLogin(c);
+      if (denied) return denied;
+    }
     const analyze = (file?: string) => adaptService.analyzeReference({ ...parsed, videoFile }, file);
-    if (previewId && !previews) return c.json({ code: 'PREVIEW_UNAVAILABLE' }, 403);
-    const result = previewId && previews ? await previews.consume(previewId, parsed.videoUrl!, analyze) : await analyze();
+    const result = previewId ? await previews.consume(previewId, parsed.videoUrl!, analyze) : await analyze();
     return c.json(result, result.reused ? 200 : 201);
   });
   api.get('/adapt/:analysisId', async c => {

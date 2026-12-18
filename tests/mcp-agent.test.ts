@@ -20,9 +20,7 @@ import {
 import { extractProjectEntities } from '../server/projects/entities.ts';
 import { WorkflowExecutor } from '../server/workflows/executor.ts';
 import { interactiveTools, requiredFields, type InputSchema } from './interactive-mcp.test.ts';
-import { mockVela } from './fixtures/mock-vela.ts';
 import { makeValidPng } from './fixtures/media.ts';
-import { BRAND, CURRENT_MAC_HELPER, LEGACY_MAC_HELPERS, DISPLAY_NAMES } from '../shared/brand.ts';
 import assert from 'node:assert/strict';
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -34,16 +32,30 @@ import path from 'node:path';
 import { after, describe, it } from 'node:test';
 import { promisify } from 'node:util';
 import { DEFAULT_SIDECAR_PORT, resolvePreferredPort } from '../desktop/src/sidecar.ts';
-import { AgentRuntime, buildLocalCliInvocation, NATIVE_AGENT_TOOLS, stageAgySessionMcpPlugin } from '../server/agents/runtime.ts';
+import {
+  AgentRuntime,
+  buildLocalCliInvocation,
+  NATIVE_AGENT_TOOLS,
+  stageAgySessionMcpPlugin,
+} from '../server/agents/runtime.ts';
 import { downloadUrl } from '../server/workflows/http-jobs.ts';
 import { eventBus } from '../server/events.ts';
 import { ffmpegMedia, type StitchOptions } from '../server/media/ffmpeg.ts';
 import type { WorkflowJob } from '../shared/types.ts';
 import { createServer } from './fixtures/server.ts';
 import { healthVersion } from '../server/diagnostics.ts';
-import { buildCursorMcpDeeplink, buildVsCodeMcpDeeplink, isAllowedExternalUrl, isAllowedWebExternalUrl } from '../shared/external-urls.ts';
+import {
+  buildCursorMcpDeeplink,
+  buildVsCodeMcpDeeplink,
+  isAllowedExternalUrl,
+  isAllowedWebExternalUrl,
+} from '../shared/external-urls.ts';
 import { getClientConfigs, handleMcpHttp } from '../server/mcp/http.ts';
-import { checkHttpMcpEndpoint, checkStdioMcpTransport, redactSecrets } from '../server/mcp/doctor.ts';
+import {
+  checkHttpMcpEndpoint,
+  checkStdioMcpTransport,
+  redactSecrets,
+} from '../server/mcp/doctor.ts';
 import {
   bootstrapDetectedMcpHosts,
   detectInstalledMcpHosts,
@@ -259,7 +271,7 @@ exec sleep 30
     t.mock.timers.tick(1);
     assert.equal(isLoginPending(), false);
     cancelPendingLogin();
-    assert.deepEqual(results, [{ outcome: 'timeout', error: 'timeout' }]);
+    assert.deepEqual(results, [{ outcome: 'failure', error: 'timeout' }]);
   });
 
   for (const transport of ['stdio', 'http'] as const) {
@@ -269,8 +281,34 @@ exec sleep 30
     }, async (t) => {
       const home = await makeTempDir('opentv-account-');
       const configPath = path.join(home, 'settings.json');
+      const vela = path.join(home, 'vela');
       const authUrl = 'https://open-design.ai/authorize?code=sample';
-      const { vela, apiUrl } = await mockVela(t, home, authUrl);
+      await writeFile(vela, `#!/bin/sh
+cd "$AMR_HOME" || exit 1
+case "$1" in
+  --version) echo mock ;;
+  whoami) test -f confirmed && echo 'ID: private-identity' ;;
+  login)
+    echo started >> launches
+    echo $$ > pid
+    if test -f silent; then exec sleep 30; fi
+    if test -f rejected; then
+      echo 'Open this URL to continue:'
+      echo 'https://open-design.ai/authorize?access_token=private-value'
+      exec sleep 30
+    fi
+    echo 'Cookie: private-cookie' >&2
+    if test -f unavailable; then echo 'token=private-value' >&2; exit 1; fi
+    sleep 0.1
+    echo 'Open this URL to continue:'
+    echo '${authUrl}'
+    for i in $(seq 1 200); do
+      test -f confirmed && exit 0
+      sleep 0.05
+    done
+    exit 1 ;;
+esac
+`, { mode: 0o700 });
       const env = {
         OPENTV_HOME: home, HOME: home, AMR_HOME: home, XDG_DATA_HOME: home,
         OPENTV_CONFIG_PATH: configPath, OPENTV_VELA_BIN: vela, OPENTV_TELEMETRY: '0',
@@ -356,7 +394,7 @@ exec sleep 30
         ] }));
         assert.equal((await status()).mode, 'byok');
         await writeFile(path.join(home, 'config.json'), JSON.stringify({
-          profiles: { prod: { apiUrl, controlKey: 'private-control', runtimeKey: 'private-runtime' } },
+          profiles: { prod: { controlKey: 'private-control', runtimeKey: 'private-runtime' } },
         }));
         await writeFile(path.join(home, 'confirmed'), '');
         await assertStopped();
@@ -609,7 +647,7 @@ exec sleep 30
         assert.equal(sync.status, 200);
         assert.equal((await sync.json() as { job: WorkflowJob }).job.status, 'completed');
       }
-      assert.deepEqual(await poll(url, await submit(canvasPath + '/stitch'), 'error'), { exportOptions: {} });
+      assert.equal(await poll(url, await submit(canvasPath + '/stitch'), 'error'), undefined);
 
       for (const [operation, payload] of [
         ['build', { code: 'box()' }],
@@ -1802,7 +1840,7 @@ exec sleep 30
     // Electron runtime fallback includes explicit ELECTRON_RUN_AS_NODE=1 when no system node is found
     const electronFallback = resolveExternalNodeRuntime({
       isElectron: true,
-      execPath: `/Applications/${BRAND.internal.macBundleBaseName}.app/Contents/Frameworks/${CURRENT_MAC_HELPER}.app/Contents/MacOS/${CURRENT_MAC_HELPER}`,
+      execPath: '/Applications/OpenDesign TV.app/Contents/Frameworks/OpenDesign TV Helper.app/Contents/MacOS/OpenDesign TV Helper',
       env: { PATH: '/nonexistent-dir-only' },
       platform: 'win32',
     });
@@ -2429,24 +2467,24 @@ exec sleep 30
   it('supports desktop auto-sync, macOS Helper/Translocation guards, status matrix, clean uninstall, deeplinks, and 2026 plugin manifests', async () => {
     // 1. macOS Helper.app fallback avoids spawning a second Dock icon when system node is absent
     const helperExec =
-      `/Applications/${BRAND.internal.macBundleBaseName}.app/Contents/Frameworks/${CURRENT_MAC_HELPER}.app/Contents/MacOS/${CURRENT_MAC_HELPER}`;
+      '/Applications/OpenDesign TV.app/Contents/Frameworks/OpenDesign TV Helper.app/Contents/MacOS/OpenDesign TV Helper';
     const macHelperRuntime = resolveExternalNodeRuntime({
       platform: 'darwin',
-      execPath: `/Applications/${BRAND.internal.macBundleBaseName}.app/Contents/MacOS/${BRAND.internal.macExecutableName}`,
+      execPath: '/Applications/OpenDesign TV.app/Contents/MacOS/OpenTV',
       isElectron: true,
       env: { PATH: '' },
-      exists: (candidate) => candidate === helperExec || LEGACY_MAC_HELPERS.some(name => candidate === helperExec.replaceAll(CURRENT_MAC_HELPER, name)),
+      exists: (candidate) => candidate === helperExec || candidate === helperExec.replaceAll('OpenDesign TV Helper', 'OpenTV Helper'),
     });
     assert.equal(macHelperRuntime.command, helperExec);
     assert.deepEqual(macHelperRuntime.env, { ELECTRON_RUN_AS_NODE: '1' });
 
     // 2. macOS App Translocation detection blocks writing fragile temp paths
     const translocatedRoot =
-      `/private/var/folders/aa/bb/T/AppTranslocation/1234-5678/d/${BRAND.internal.macBundleBaseName}.app/Contents/Resources/app-server`;
+      '/private/var/folders/aa/bb/T/AppTranslocation/1234-5678/d/OpenDesign TV.app/Contents/Resources/app-server';
     assert.equal(
       isMacAppTranslocated({
         platform: 'darwin',
-        execPath: `/private/var/folders/aa/bb/T/AppTranslocation/1234-5678/d/${BRAND.internal.macBundleBaseName}.app/Contents/MacOS/${BRAND.internal.macExecutableName}`,
+        execPath: '/private/var/folders/aa/bb/T/AppTranslocation/1234-5678/d/OpenDesign TV.app/Contents/MacOS/OpenDesign TV',
         repoRoot: translocatedRoot,
       }),
       true,
@@ -2477,7 +2515,7 @@ exec sleep 30
           home,
           projectsDir,
           platform: 'darwin',
-          execPath: `/private/var/folders/aa/bb/T/AppTranslocation/1234-5678/d/${BRAND.internal.macBundleBaseName}.app/Contents/MacOS/${BRAND.internal.macExecutableName}`,
+          execPath: '/private/var/folders/aa/bb/T/AppTranslocation/1234-5678/d/OpenDesign TV.app/Contents/MacOS/OpenDesign TV',
           env: isolatedEnv,
         }),
       (err: any) => err?.code === 'MCP_APP_TRANSLOCATED' && err?.statusCode === 409,
@@ -2585,7 +2623,7 @@ exec sleep 30
       projectsDir,
       appVersion: '0.2.0',
       platform: 'darwin',
-      execPath: `/private/var/folders/aa/bb/T/AppTranslocation/1234-5678/d/${BRAND.internal.macBundleBaseName}.app/Contents/MacOS/${BRAND.internal.macExecutableName}`,
+      execPath: '/private/var/folders/aa/bb/T/AppTranslocation/1234-5678/d/OpenDesign TV.app/Contents/MacOS/OpenDesign TV',
       env: isolatedEnv,
     });
     assert.equal(translocatedSync.synced, false);
@@ -2803,11 +2841,9 @@ exec sleep 30
     assert.equal(isAllowedExternalUrl(cursorCfg!.httpDeeplinkUrl!), true);
     assert.equal(isAllowedExternalUrl(vscodeCfg!.stdioDeeplinkUrl!), true);
     assert.equal(isAllowedExternalUrl(vscodeCfg!.httpDeeplinkUrl!), true);
-    for (const slug of BRAND.legacy.repositorySlugs) {
-      assert.equal(isAllowedExternalUrl(`https://github.com/${slug}`), true);
-      assert.equal(isAllowedWebExternalUrl(`https://github.com/${slug}`), true);
-    }
+    assert.equal(isAllowedExternalUrl('https://github.com/nexu-io/opendesign-tv'), true);
     // Web-only allowlist (setWindowOpenHandler) must reject cursor:/vscode:
+    assert.equal(isAllowedWebExternalUrl('https://github.com/nexu-io/opendesign-tv'), true);
     assert.equal(isAllowedWebExternalUrl(cursorCfg!.stdioDeeplinkUrl!), false);
     assert.equal(isAllowedWebExternalUrl(vscodeCfg!.stdioDeeplinkUrl!), false);
     // Security bypass attempts must all be rejected
@@ -4225,11 +4261,8 @@ describe('Desktop first-launch MCP auto-connect', () => {
 
 describe('desktop rename and managed MCP startup sync', () => {
   it('accepts the renamed Mac binaries in Cursor and VS Code links with only the managed argument', () => {
-    const contents = `/Applications/${BRAND.internal.macBundleBaseName}.app/Contents/`;
-    for (const binary of [
-      ...DISPLAY_NAMES.map(name => 'MacOS/' + name),
-      ...[CURRENT_MAC_HELPER, ...LEGACY_MAC_HELPERS].map(name => `Frameworks/${name}.app/Contents/MacOS/${name}`),
-    ]) {
+    const contents = '/Applications/OpenDesign TV.app/Contents/';
+    for (const binary of ['MacOS/OpenTV', 'MacOS/OpenDesign TV', 'Frameworks/OpenDesign TV Helper.app/Contents/MacOS/OpenDesign TV Helper']) {
       const entry = { command: contents + binary, args: ['/Users/me/.opentv/run-mcp.mjs'], env: { ELECTRON_RUN_AS_NODE: '1' } };
       assert.ok(isAllowedExternalUrl(buildCursorMcpDeeplink('opentv', entry)));
       assert.ok(isAllowedExternalUrl(buildVsCodeMcpDeeplink({ name: 'opentv', type: 'stdio', ...entry })));
@@ -4273,10 +4306,8 @@ describe('desktop rename and managed MCP startup sync', () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'opentv-deeplink-'));
     t.after(() => rm(root, { recursive: true, force: true }));
     const options = { home: path.join(root, '.opentv'), projectsDir: root, env: { HOME: root, USERPROFILE: root } };
-    const current = BRAND.internal.macBundleBaseName + '.app';
-    const legacy = BRAND.legacy.macBundleNames.find(bundle => bundle !== current)!;
-    const previous = path.join(root, legacy, 'Contents', 'Resources', 'app-server');
-    const repoRoot = path.join(root, current, 'Contents', 'Resources', 'app-server');
+    const previous = path.join(root, 'OpenTV.app', 'Contents', 'Resources', 'app-server');
+    const repoRoot = previous.replace('OpenTV.app', 'OpenDesign TV.app');
     const { launcherPath } = await setupMcpHost({ ...options, host: 'cursor', launcherOnly: true, repoRoot: previous });
     const result = await syncInstalledMcpHosts({ ...options, repoRoot });
     assert.equal(result.launcherUpdated, true);
@@ -4287,7 +4318,7 @@ describe('desktop rename and managed MCP startup sync', () => {
     assert.equal(await readFile(launcherPath, 'utf8'), '// custom');
   });
 
-  for (const bundle of [...BRAND.legacy.macBundleNames, 'My TV.app', 'Windows']) {
+  for (const bundle of ['OpenDesign TV.app', 'OpenTV.app', 'My TV.app', 'Windows']) {
     it(`repairs only registered launchers using the runtime in ${bundle}`, async t => {
       const root = await mkdtemp(path.join(os.tmpdir(), 'opentv-migration-'));
       t.after(() => rm(root, { recursive: true, force: true }));
@@ -4297,16 +4328,16 @@ describe('desktop rename and managed MCP startup sync', () => {
       const platform = win ? 'win32' : 'darwin';
       const install = path.join(root, 'OpenTV');
       const contents = path.join(root, bundle, 'Contents');
-      const oldContents = path.join(root, BRAND.legacy.macBundleNames.find(name => name !== BRAND.internal.macBundleBaseName + '.app')!, 'Contents');
+      const oldContents = path.join(root, 'OpenTV.app', 'Contents');
       const helper = (dir: string, name: string) =>
-        path.join(dir, 'Frameworks', name + '.app', 'Contents', 'MacOS', name);
-      const old = win ? path.join(install, 'OpenTV.exe') : helper(oldContents, LEGACY_MAC_HELPERS[0]);
-      const current = win ? old : helper(contents, CURRENT_MAC_HELPER);
+        path.join(dir, 'Frameworks', name + ' Helper.app', 'Contents', 'MacOS', name + ' Helper');
+      const old = win ? path.join(install, 'OpenTV.exe') : helper(oldContents, 'OpenTV');
+      const current = win ? old : helper(contents, 'OpenDesign TV');
       const repoRoot = win ? path.join(install, 'resources', 'app-server') : path.join(contents, 'Resources', 'app-server');
       const previous = win ? repoRoot : path.join(oldContents, 'Resources', 'app-server');
       await mkdir(path.dirname(current), { recursive: true });
       await writeFile(current, '');
-      if (BRAND.legacy.macBundleNames.includes(bundle)) {
+      if (bundle === 'OpenDesign TV.app' || bundle === 'OpenTV.app') {
         // A manual drag can leave both apps. An in-place update ships both Helpers.
         await mkdir(path.dirname(old), { recursive: true });
         await writeFile(old, '');

@@ -19,7 +19,7 @@ import type {
   RemakeShotPatch,
   RemakeShotState,
 } from '@shared/remake-types';
-import { ApiError, apiRequest } from './client';
+import { ApiError } from './client';
 import { apiUrl, maybeRedirectToStudioLogin } from './transport';
 
 export interface CreateRemakeSessionInput {
@@ -300,8 +300,6 @@ function normalizeResult(data: { session: RemakeSession; job?: RemakeJob | null 
   return { session: data.session, job: data.job ?? data.session.job ?? null };
 }
 
-const adaptBase = '/api/remake/adapt';
-
 export const remakeApi = {
   async getCapabilities(): Promise<RemakeCapabilities> {
     const data = await request<{ capabilities: RemakeCapabilities }>('/api/remake/capabilities');
@@ -542,15 +540,22 @@ export const remakeApi = {
     return { ...data, runs: data.runs ?? [], activeRunId: data.activeRunId ?? null };
   },
 
-  previewAdaptLink: (videoUrl: string, signal: AbortSignal) =>
-    apiRequest<AdaptLinkPreview>(adaptBase + '/link-preview', {
-      method: 'POST', body: JSON.stringify({ videoUrl }), signal,
-    }),
-  releaseAdaptLink: (id: string) =>
-    apiRequest<void>(adaptBase + '/link-preview/' + encodeURIComponent(id), { method: 'DELETE' }),
+  async previewAdaptLink(videoUrl: string, signal?: AbortSignal): Promise<AdaptLinkPreview> {
+    return request<AdaptLinkPreview>('/api/remake/adapt/link-preview', {
+      method: 'POST',
+      body: JSON.stringify({ videoUrl }),
+      signal,
+    });
+  },
+
+  async releaseAdaptLink(id: string): Promise<void> {
+    await request<void>(`/api/remake/adapt/link-preview/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }).catch(() => {});
+  },
 
   async lookupAdaptSource(input: AdaptLookupRequest, signal?: AbortSignal): Promise<AdaptLookupResult> {
-    const data = await request<AdaptLookupResult>(adaptBase + '/lookup', {
+    const data = await request<AdaptLookupResult>('/api/remake/adapt/lookup', {
       method: 'POST',
       body: JSON.stringify(compact({ ...input })),
       signal,

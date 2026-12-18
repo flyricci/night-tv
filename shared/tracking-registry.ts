@@ -38,9 +38,6 @@ export interface UiClickSpecEntry {
   readonly navTarget?: TrackingNavTarget;
 }
 
-// The desktop updater only needs this spec. Keep the web registries tree-shakeable.
-export const DESKTOP_UPDATE_PROMPT = { tier: 'utility' } as const;
-
 /**
  * Exposure registry (`element_viewed`).
  * Rule: only register non-default containers (modals, drawers, popovers, banners, empty/error states),
@@ -49,11 +46,11 @@ export const DESKTOP_UPDATE_PROMPT = { tier: 'utility' } as const;
  * (use `page_view` filtered by `page` as their denominator).
  */
 export const UI_VIEW_REGISTRY = {
-  desktop_update: { prompt: DESKTOP_UPDATE_PROMPT },
-  home_campaign: { modal: { tier: 'core' } },
+  desktop_update: {
+    prompt: { tier: 'utility' },
+  },
   home_banner: {
     promo_banner: { tier: 'core' },
-    seedance_banner: { tier: 'core' },
   },
   home_composer: {
     agent_picker: { tier: 'core' },
@@ -61,13 +58,6 @@ export const UI_VIEW_REGISTRY = {
   },
   provider_setup: {
     modal: { tier: 'core' },
-  },
-  pricing: {
-    membership: { tier: 'core' },
-    membership_campaign: { tier: 'core' },
-    wallet: { tier: 'core' },
-    model_info: { tier: 'core' },
-    recharge_blocked: { tier: 'core' },
   },
   pricing_modal: {
     modal: { tier: 'core' },
@@ -128,7 +118,9 @@ export type UiViewElement<A extends UiViewArea> = keyof (typeof UI_VIEW_REGISTRY
  * Organized by spatial UI zone (`area`) and concise `snake_case` action (`element`).
  */
 export const UI_CLICK_REGISTRY = {
-  desktop_update: { prompt: DESKTOP_UPDATE_PROMPT },
+  desktop_update: {
+    prompt: { tier: 'utility' },
+  },
   skill_marketplace: {
     filter_category: { tier: 'core', navTarget: 'none' },
     view_detail: { tier: 'core', navTarget: 'modal' },
@@ -149,15 +141,9 @@ export const UI_CLICK_REGISTRY = {
     open_feedback: { tier: 'core', navTarget: 'settings' },
     open_help: { tier: 'utility', navTarget: 'modal' },
   },
-  home_campaign: {
-    open_pricing: { tier: 'core', navTarget: 'pricing' },
-    dismiss: { tier: 'utility', navTarget: 'none' },
-  },
   home_banner: {
     open_pricing: { tier: 'core', navTarget: 'modal' },
     dismiss: { tier: 'utility', navTarget: 'none' },
-    launch_seedance_banner: { tier: 'core', navTarget: 'canvas' },
-    toggle_seedance_preview: { tier: 'utility', navTarget: 'none' },
   },
   project_tab_bar: {
     back_home: { tier: 'navigation', navTarget: 'home' },
@@ -374,17 +360,6 @@ export const UI_CLICK_REGISTRY = {
     open_local_h3: { tier: 'core', navTarget: 'settings' },
     continue_after_ready: { tier: 'core', navTarget: 'none' },
     dismiss: { tier: 'core', navTarget: 'none' },
-  },
-  pricing: {
-    switch_tab: { tier: 'navigation', navTarget: 'none' },
-    switch_period: { tier: 'navigation', navTarget: 'none' },
-    subscribe: { tier: 'core', navTarget: 'external' },
-    manage_subscription: { tier: 'core', navTarget: 'external' },
-    top_up: { tier: 'core', navTarget: 'external' },
-    custom_amount: { tier: 'core', navTarget: 'none' },
-    contact_sales: { tier: 'core', navTarget: 'external' },
-    model_category: { tier: 'navigation', navTarget: 'none' },
-    refresh_balance: { tier: 'utility', navTarget: 'none' },
   },
   pricing_modal: {
     open_pricing: { tier: 'core', navTarget: 'external' },

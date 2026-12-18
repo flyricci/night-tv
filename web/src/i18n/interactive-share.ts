@@ -13,7 +13,7 @@ const messages = {
     loading: '加载中…',
     storyMeta: (nodes: number, endings: number) => `${nodes} 片段 · ${endings} 结局`,
     signInTitle: '登录后即可分享',
-    signInAction: '登录 OpenDesign',
+    signInAction: '登录 Night TV',
     signInUnavailable: '暂不支持登录',
     publishAction: '生成分享链接',
     publishing: '生成中…',

@@ -115,12 +115,6 @@ export const CanvasBottomBar: React.FC<CanvasBottomBarProps> = ({
       className="otv-canvas-bottom-bar nowheel"
       style={anyMenuOpen ? { zIndex: 85 } : undefined}
     >
-      {nodeCount > 0 && workflowDisabledReason && !isWorkflowRunning && !anyMenuOpen && (
-        <div id="canvas-run-reason" role="status" className="otv-icon-tooltip"
-          style={{ position: 'absolute', bottom: '100%', right: 0, maxWidth: '100%', overflowWrap: 'anywhere' }}>
-          {workflowDisabledReason}
-        </div>
-      )}
       <div className="otv-canvas-bottom-bar-track">
       <Button
         type="button"
@@ -459,7 +453,6 @@ export const CanvasBottomBar: React.FC<CanvasBottomBarProps> = ({
             }
             onClick={() => handleRun(currentIds ? { nodeIds: currentIds } : { all: true })}
             aria-label={runLabel}
-            aria-describedby={workflowDisabledReason && !isWorkflowRunning && !anyMenuOpen ? 'canvas-run-reason' : undefined}
             title={workflowDisabledReason ?? (currentIds
               ? copy.runCurrentHint
               : copy.runAllHint)}
@@ -508,7 +501,6 @@ export const CanvasBottomBar: React.FC<CanvasBottomBarProps> = ({
                 >
                   {copy.runAllCount(nodeCount)}
                 </Button>
-                {allDisabledReason && <p className="otv-subtle" role="status">{allDisabledReason}</p>}
               </PopoverContent>
             </Popover>
           )}

@@ -7,6 +7,9 @@ export const HomeShell = lazyWithRetry(
 );
 export const HomePage = lazyWithRetry(() => import('../pages/HomePage'), { name: 'HomePage' });
 export const RemakePage = lazyWithRetry(() => import('../pages/RemakePage'), { name: 'RemakePage' });
+export const InteractiveHubPage = lazyWithRetry(() => import('../pages/InteractiveHubPage'), {
+  name: 'InteractiveHubPage',
+});
 export const ProjectsPage = lazyWithRetry(() => import('../pages/ProjectsPage'), {
   name: 'ProjectsPage',
 });
@@ -55,10 +58,15 @@ export const StoryboardPage = lazyWithRetry(() => import('../pages/StoryboardPag
 export const ParamsPage = lazyWithRetry(() => import('../pages/ParamsPage'), {
   name: 'ParamsPage',
 });
+export const InteractiveWorkspacePage = lazyWithRetry(
+  () => import('../pages/InteractiveWorkspacePage'),
+  { name: 'InteractiveWorkspacePage' },
+);
 
 const HOME_TAB_PRELOADERS: Record<HomeTab, () => Promise<void>> = {
   home: HomePage.preload,
   remake: RemakePage.preload,
+  interactive: InteractiveHubPage.preload,
   projects: ProjectsPage.preload,
   assets: AssetsPage.preload,
   mcp: McpPage.preload,

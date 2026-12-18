@@ -1,5 +1,6 @@
 import type { ZipFile } from 'yauzl';
-import { archiveEntries, extractFile, readDocument, withArchive } from './archive-reader.ts';
+import { archiveEntries, extractFile, isSafeArchiveRelativePath, readDocument, withArchive } from './archive-reader.ts';
+import { addHiddenInteractivePosterFiles, collectInteractiveArchiveRecords, extractInteractiveArchiveStories, writeInteractiveArchiveStory } from './archive-interactive.ts';
 export { MAX_ARCHIVE_BYTES } from './archive-reader.ts';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
@@ -36,14 +37,6 @@ import {
   PROJECT_SCHEMA_VERSION,
   readProjectFile,
 } from './schema.ts';
-
-function isSafeArchiveRelativePath(rel: string): boolean {
-  if (!rel || rel.includes('\0') || rel.includes('\\') || path.isAbsolute(rel)) {
-    return false;
-  }
-  const parts = rel.split('/');
-  return parts.every((part) => part !== '' && part !== '.' && part !== '..');
-}
 
 function sessionDocument(data: Buffer, newProjectId?: string): AgentSession | undefined {
   let session: AgentSession;
@@ -449,6 +442,7 @@ async function projectArchive(
     processedCanvases.push({ rel, canvas: processedCanvas });
     processedCanvasFiles.add(rel);
   }
+  const interactiveRecords = await collectInteractiveArchiveRecords(project.rootDir, mode === 'lightweight' ? referencedPaths : undefined, undefined);
 
   const assetsIndexPath = path.join(project.rootDir, 'assets-index.json');
   let mergedIndex: Record<string, AssetItem> | undefined;
@@ -494,6 +488,7 @@ async function projectArchive(
   await addDirectoryToZip(rootFolder, project.rootDir, 'assets', serialize, {
     includeAsset: mode === 'lightweight' ? (rel) => referencedPaths.has(rel) : undefined,
   });
+  await addHiddenInteractivePosterFiles(rootFolder, store, projectId, interactiveRecords, undefined);
 
   for (const { absPath, targetRelPath } of inlinedAssets.values()) {
     if (rootFolder.file(targetRelPath)) throw new Error('Conflicting shared asset path in archive');
@@ -515,6 +510,7 @@ async function projectArchive(
     skipFiles: processedCanvasFiles,
     missing: missingAssets,
   });
+  for (const { rel, story } of interactiveRecords) rootFolder.file(rel, serialize(story));
   if (missingAssets.length) throw new MissingArchiveAssetsError(missingAssets);
   // Only explicit local migrations carry history. Public downloads and MCP share the safe default.
   if (includeSessions) {
@@ -586,7 +582,9 @@ async function parseArchiveZip(zip: ZipFile) {
   for (const name of canvasFiles) {
     if (!isSafeArchiveRelativePath(name)) throw new Error('Invalid canvas path in archive');
   }
-  let metadataBytes = meta.uncompressedSize + (assetsIndexBuf?.uncompressedSize ?? 0);
+  const interactiveExtracted = await extractInteractiveArchiveStories(zip, fileMap, meta.uncompressedSize + (assetsIndexBuf?.uncompressedSize ?? 0));
+  const interactiveStories = interactiveExtracted.stories;
+  let metadataBytes = interactiveExtracted.metadataBytes;
   for (const [name, entry] of fileMap) {
     if ((name.startsWith('canvases/') && name.endsWith('.canvas.json')) || canvasFiles.has(name)) {
       metadataBytes += entry.uncompressedSize;
@@ -595,7 +593,7 @@ async function parseArchiveZip(zip: ZipFile) {
       collectCanvasReferencedPaths(canvas, localPaths);
       canvases.set(name, canvas);
     } else if (name !== 'project.json' && name !== 'assets-index.json' && !name.startsWith('assets/') &&
-        !SESSION_DIRECTORIES.some(dir => name.startsWith(dir + '/') && name.endsWith('.json'))) {
+        !interactiveStories.has(name) && !SESSION_DIRECTORIES.some(dir => name.startsWith(dir + '/') && name.endsWith('.json'))) {
       throw new Error('Unsupported path in archive: ' + name);
     }
   }
@@ -652,7 +650,7 @@ async function parseArchiveZip(zip: ZipFile) {
     }),
   });
   for (const [name, doc] of canvases) canvases.set(name, clearPackagedSourceIds(doc));
-  return { fileMap, parsedMeta, parsedIndex, canvases };
+  return { fileMap, parsedMeta, parsedIndex, canvases, interactiveStories };
 }
 
 function sanitizeImportedCanvasNodes(doc: CanvasDocument): CanvasDocument {
@@ -713,7 +711,7 @@ export async function importProjectZip(
 async function importProject(
   store: ProjectStore, zip: ZipFile, opts: { name?: string; onProgress?: (percent: number) => void; signal?: AbortSignal },
 ) {
-  const { fileMap, parsedMeta, parsedIndex, canvases } = await parseArchiveZip(zip);
+  const { fileMap, parsedMeta, parsedIndex, canvases, interactiveStories } = await parseArchiveZip(zip);
   const missingAssets: MissingArchiveAsset[] = [];
   for (const canvas of canvases.values()) {
     checkCanvasAssets(canvas, name => fileMap.has(name), missingAssets, true);
@@ -747,6 +745,8 @@ async function importProject(
         await writeJsonAtomic(targetPath, sanitized);
         continue;
       }
+
+      if (await writeInteractiveArchiveStory(interactiveStories, relName, targetPath, newProjectId)) continue;
 
       if (SESSION_DIRECTORIES.some((dir) => relName.startsWith(`${dir}/`)) && relName.endsWith('.json')) {
         const session = sessionDocument(await readDocument(zip, data), newProjectId);

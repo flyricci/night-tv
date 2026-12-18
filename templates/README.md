@@ -1,10 +1,10 @@
-# OpenTV Official Workflow Templates
+# OpenDesign TV Official Workflow Templates
 
-This directory stores lightweight, Git-clone-friendly official workflow templates for OpenTV (`templates/workflows/<slug>/`).
+This directory stores lightweight, Git-clone-friendly official workflow templates for OpenDesign TV (`templates/workflows/<slug>/`).
 
 ## Keeping `git clone` Small
 
-OpenTV is an open-source repository designed for fast cloning without corporate VPN or internal credentials:
+OpenDesign TV is an open-source repository designed for fast cloning without corporate VPN or internal credentials:
 
 - **Ordinary Git files must stay `<= 1 MiB`** (enforced on every PR by `scripts/check-repository-storage.ts`).
 - **Large media and multi-canvas project packs** (`.mp4`, `.glb`, `.zip`, reference images) belong in **Git LFS** (`.lfsconfig` sets `fetchexclude = *`, so regular `git clone` only fetches ~130-byte pointers).
@@ -25,7 +25,7 @@ templates/workflows/<slug>/
 
 ## Selecting the Template Source Locally
 
-When starting OpenTV locally (`npm run dev` / `npm start`), control which template catalog source is used via `OPENTV_PRISM_ENV`:
+When starting OpenDesign TV locally (`npm run dev` / `npm start`), control which template catalog source is used via `OPENTV_PRISM_ENV`:
 
 ```bash
 # 1. Default (public Prism Prod CDN: https://r.open-design.ai + R2 bundles)

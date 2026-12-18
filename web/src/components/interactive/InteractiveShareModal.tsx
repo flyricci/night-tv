@@ -26,7 +26,8 @@ import { getInteractiveShareCopy } from '@/i18n/interactive-share';
 import { getInteractiveStudioCopy } from '@/i18n/interactive-studio';
 import type { Locale } from '@/i18n/locale';
 import { PortalContainer } from '@/productRoot';
-import { showAccountAction, useAppStore } from '@/store/useAppStore';
+import { useAppStore } from '@/store/useAppStore';
+import { isStudioAuthenticated } from '@/utils/studioAuth';
 import { trackUiClick } from '@/tracking/tracert';
 import { LazyStyle } from '../common/LazyStyle';
 import interactiveShareCss from './interactive-share.css?inline';
@@ -78,9 +79,8 @@ export function InteractiveShareModal({
   const copy = getInteractiveShareCopy(locale);
   const studio = getInteractiveStudioCopy(locale).studio;
   const pushToast = useAppStore(s => s.pushToast);
-  const accountSignedInStore = useAppStore(s => Boolean(s.accountStatus?.signedIn));
-  const canSignIn = useAppStore(showAccountAction);
-  const loginOpenDesign = useAppStore(s => s.loginOpenDesign);
+  const [studioSignedIn, setStudioSignedIn] = useState<boolean | null>(null);
+  useEffect(() => { void isStudioAuthenticated().then(setStudioSignedIn); }, []);
 
   const [status, setStatus] = useState<InteractiveShareStatusResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -143,10 +143,10 @@ export function InteractiveShareModal({
       .finally(() => {
         if (mountedRef.current && seq === statusSeqRef.current) setLoading(false);
       });
-  }, [projectId, story.id, accountSignedInStore]);
+  }, [projectId, story.id]);
 
   const active: InteractiveShareRecord | null = status?.active ?? null;
-  const signedIn = status?.accountSignedIn ?? accountSignedInStore;
+  const signedIn = studioSignedIn ?? false;
   const isPublished = active?.status === 'published' && Boolean(active.url);
   const isStopped = active?.status === 'stopped';
   const isOutdated = isPublished && (status?.freshness === 'outdated' || hasUnsavedEdits);
@@ -370,10 +370,8 @@ export function InteractiveShareModal({
                     variant="primary"
                     size="sm"
                     icon={<RiLoginBoxLine size={14} />}
-                    disabled={!canSignIn}
-                    title={canSignIn ? undefined : copy.signInUnavailable}
                     data-testid="interactive-share-signin-btn"
-                    onClick={() => void loginOpenDesign({ hookId: 'sidebar_signin' })}
+                    onClick={() => window.location.assign(`/studio/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)}
                   >
                     {copy.signInAction}
                   </Button>

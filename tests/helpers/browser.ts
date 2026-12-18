@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -139,4 +140,16 @@ export async function launchBrowser(t: TestContext, options: LaunchOptions) {
   t.after(close);
   const context = await createBrowserContext();
   return { newPage: () => context.newPage(), createBrowserContext, close };
+}
+
+export function resolveChromeBinary(): string | null {
+  const candidates = [
+    baseEnv.CHROME_PATH,
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Chromium.app/Contents/Chromium',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ].filter((v): v is string => Boolean(v));
+  return candidates.find((p) => existsSync(p)) ?? null;
 }

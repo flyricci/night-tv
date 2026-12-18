@@ -7,16 +7,13 @@ import type { ProjectStore } from '../projects/store.ts';
 import type { TemplateStore } from '../projects/templates.ts';
 import { MissingProviderCredentialsError } from '../providers/errors.ts';
 import { exportInteractiveStory } from './exporter.ts';
-import type { AccountStatus } from '../../shared/types.ts';
-import type { GetAccountStatusOptions } from '../providers/opendesign.ts';
 import type { InteractiveMediaProviders } from './production.ts';
 import {
   batchGenerateSchema, canvasLinkSchema, canvasSyncSchema, createSchema, exportSchema, generateNodeSchema,
   importManifestSchema, importSchema, InteractiveStoryService, mediaSchema,
   projectIdSchema, renderVideosSchema, simulationSchema, storyIdSchema, storySchema, validationSchema,
 } from './service.ts';
-import type { InteractiveShareAccountClient } from './share-account.ts';
-import { InteractiveShareService } from './share.ts';
+import { InteractiveShareService, registerInteractivePlayRoutes } from './share.ts';
 
 const params = z.object({ projectId: projectIdSchema, storyId: storyIdSchema });
 const node = z.strictObject({ nodeId: z.string().min(1) });
@@ -57,17 +54,13 @@ function rewriteHostedUrls<T>(value: T, context: Context): T {
   return walk(value) as T;
 }
 
-export type InteractiveRouteProviders = InteractiveMediaProviders & {
-  getAccountStatus?: (refresh?: boolean) => Promise<AccountStatus>;
-  getOpenDesignScopeOptions?: () => Promise<GetAccountStatusOptions>;
-};
+export type InteractiveRouteProviders = InteractiveMediaProviders;
 
 export type RegisterInteractiveRoutesOptions = {
   store: ProjectStore;
   providers?: InteractiveRouteProviders;
   templateStore?: TemplateStore;
   service?: InteractiveStoryService;
-  shareAccount?: InteractiveShareAccountClient;
   env?: NodeJS.ProcessEnv;
   optimizeShareMedia?: boolean;
   canAccessProject?: (c: Context, projectId: string) => boolean;
@@ -76,11 +69,6 @@ export type RegisterInteractiveRoutesOptions = {
 export function registerInteractiveRoutes(app: Hono, opts: RegisterInteractiveRoutesOptions): InteractiveStoryService {
   const service = opts.service ?? new InteractiveStoryService(opts.store, opts.providers, opts.templateStore);
   const shareService = new InteractiveShareService(opts.store, service, {
-    account: opts.shareAccount,
-    accountOptions: {
-      ...(opts.providers?.getAccountStatus ? { getAccountStatus: (refresh?: boolean) => opts.providers!.getAccountStatus!(refresh) } : {}),
-      ...(opts.providers?.getOpenDesignScopeOptions ? { getScopeOptions: () => opts.providers!.getOpenDesignScopeOptions!() } : {}),
-    },
     env: opts.env,
     optimizeMedia: opts.optimizeShareMedia,
   });
@@ -280,5 +268,6 @@ export function registerInteractiveRoutes(app: Hono, opts: RegisterInteractiveRo
   });
   app.route(standaloneApiPrefix, api);
   app.route(hostedApiPrefix, api);
+  registerInteractivePlayRoutes(app, shareService);
   return service;
 }

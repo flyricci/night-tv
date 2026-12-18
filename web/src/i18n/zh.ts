@@ -1,4 +1,3 @@
-import { zhRemakeInput } from './remake-input.ts';
 export const zh = {
   agentFeedback: {
     destinationChanged: '画布或会话已变更，请返回原对话后继续。',
@@ -56,6 +55,7 @@ export const zh = {
     tagline: '本地优先 · Agent 原生无限画布 AI 视频与短剧工作室',
     home: '创作',
     adaptDrama: '短剧改编',
+    interactiveFilm: '互动影游',
     backToCreate: '返回创作页',
     projects: '项目',
     assets: '资产',
@@ -398,10 +398,9 @@ export const zh = {
   remake: {
     studio: {
       title: '短剧改编',
-      subtitle: '粘贴一条爆款短剧链接，AI 帮你拆解剧情、重构角色，创作属于你的短剧。',
+      subtitle: '从视频或故事中拆解人物与剧情，选择改编方向，制作你的短剧。',
       sources: '参考素材来源',
       kind: { url: '视频链接', story: '短篇故事', sample: '内置样片', upload: '本地视频' },
-      ...zhRemakeInput,
       urlHint: '粘贴抖音、B 站、YouTube、小红书链接或分享文案',
       invalidUrl: '未识别到有效链接，请粘贴包含 http:// 或 https:// 的地址。',
       clearUrl: '清空链接',
@@ -419,7 +418,7 @@ export const zh = {
       reused: '已拆解过《{title}》，可直接复用已有结果。', reuse: '直接复用', again: '重新拆解',
       limit: '改编成片最长 {seconds} 秒', submit: '开始拆解', analyzing: '拆解中…',
       readingVideo: '正在分析人物、剧情转折与结尾…', readingStory: '正在分析故事与人物关系…',
-      failed: '拆解失败，请检查素材或稍后重试。',
+      readingSample: '正在提取关键帧并分析剧情…', failed: '拆解失败，请检查素材或稍后重试。',
       reusedToast: '已复用原片拆解，无需重复等待与付费', success: '已识别 {people} 位角色，生成 {ideas} 个改编方向',
       historyError: '拆解记录加载失败',
       empty: '暂无拆解记录', emptyHint: '完成拆解后，可在这里继续改编。',
@@ -496,7 +495,6 @@ export const zh = {
       linkLabel: '短剧链接',
       linkPlaceholder: '粘贴抖音 / B站 / YouTube / 小红书链接，或视频直链',
       linkReady: '链接解析已就绪，支持抖音、B站、YouTube、小红书与视频直链。',
-      linkAutoSetup: '首次导入平台视频时会自动准备解析工具。',
       linkNoYtDlp: '未检测到 yt-dlp，平台链接暂时无法解析；MP4 / MOV / WebM 直链仍可使用。',
       linkUnsupported: '当前环境暂不支持链接导入，请改用上传视频。',
       linkChecking: '正在确认链接解析能力…',
@@ -755,7 +753,7 @@ export const zh = {
       network: '无法连接本地服务，请确认服务已启动后重试。',
       MEDIA_TOO_LARGE: '文件超过大小上限，请压缩后再试。',
       UNSAFE_URL: '请提供可公开访问的 http 或 https 视频链接。',
-      YT_DLP_REQUIRED: '视频解析工具准备失败，请重试，也可以使用视频直链或上传本地文件。',
+      YT_DLP_REQUIRED: '解析平台链接需要先安装 yt-dlp，也可以改用视频直链或本地上传。',
       DOWNLOAD_TIMEOUT: '视频下载超时，请稍后重试或改用本地上传。',
       DOWNLOAD_FAILED: '没能下载这个视频，请换成 MP4 直链或本地上传。',
       INVALID_UPLOAD: '上传内容不符合要求，请重新选择文件。',

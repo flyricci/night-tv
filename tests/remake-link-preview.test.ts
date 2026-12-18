@@ -1,145 +1,79 @@
 import assert from 'node:assert/strict';
-import { access, copyFile, mkdtemp, rm } from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import test from 'node:test';
 import { Hono } from 'hono';
-import { requiresPlatformResolver } from '../shared/remake-link.ts';
-import { resolveMediaBinaries } from '../server/media/ffmpeg.ts';
-import { LinkPreviews } from '../server/remake/link-preview.ts';
+import { resolvePublicUrl, RemakeError } from '../server/remake/url-ingest.ts';
+import { isStudioAuthenticated, studioAuthRequired } from '../server/studio-auth.ts';
 import { registerRemakeRoutes } from '../server/remake/routes.ts';
 import { ProjectStore } from '../server/projects/store.ts';
-import type { ProviderService } from '../server/providers/store.ts';
+import { mkdtemp, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 
-test('platform links share the server rule and file links do not need a resolver', () => {
-  for (const host of ['b23.tv', 'www.bilibili.com', 'v.douyin.com', 'xhslink.com', 'youtu.be', 'www.tiktok.com']) {
-    assert.ok(requiresPlatformResolver(new URL('https://' + host + '/watch')));
-    assert.ok(!requiresPlatformResolver(new URL('https://' + host + '/video.MP4?ref=test')));
+test('link preview URL guard only allows public http/https', async () => {
+  const publicLookup = async () => [{ address: '93.184.216.34', family: 4 }];
+  const privateLookup = async () => [{ address: '192.168.1.10', family: 4 }];
+  await resolvePublicUrl('https://example.com/video.mp4', publicLookup as never);
+  for (const bad of [
+    'file:///etc/passwd',
+    'ftp://example.com/video.mp4',
+    'https://user:pass@example.com/video.mp4',
+    'http://127.0.0.1:8070/studio/api/remake/adapt/link-preview',
+    'http://10.0.0.5/video.mp4',
+    'http://[::1]/video.mp4',
+    'http://169.254.169.254/latest/meta-data/',
+    'http://localhost/video.mp4',
+    'http://metadata.google.internal/computeMetadata/v1/',
+    'https://example.com:22/video.mp4',
+  ]) {
+    await assert.rejects(resolvePublicUrl(bad, publicLookup as never),
+      (error: unknown) => error instanceof RemakeError && error.code === 'UNSAFE_URL', bad);
   }
-  assert.ok(!requiresPlatformResolver(new URL('https://notbilibili.com/watch')));
+  // DNS answers pointing inside are rejected even for a public name.
+  await assert.rejects(resolvePublicUrl('https://rebind.example/video.mp4', privateLookup as never),
+    (error: unknown) => error instanceof RemakeError && error.code === 'UNSAFE_URL');
 });
 
-test('hosted and non-desktop sessions cannot install tools and private URLs remain blocked', async t => {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'preview-api-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
-  for (const hosted of [false, true]) {
-    const app = new Hono();
-    registerRemakeRoutes(app, { hosted, store: new ProjectStore(root), providers: {} as ProviderService });
-    const post = (route: string, data: object) => app.request('/api/remake/adapt/' + route, {
-      method: 'POST', headers: { host: '127.0.0.1', 'content-type': 'application/json' }, body: JSON.stringify(data),
-    });
-    assert.equal((await post('link-tool', { confirm: true })).status, 404);
-    assert.equal((await post('analyze', { videoUrl: 'https://example.org/x', previewId: 'path' })).status, 400);
-    if (hosted) {
-      const previewId = '00000000-0000-4000-8000-000000000000';
-      assert.equal((await post('analyze', { videoUrl: 'https://example.org/x', previewId })).status, 403);
-      assert.equal((await app.request('/api/remake/adapt/link-preview/' + previewId, { method: 'DELETE' })).status, 403);
-    }
-    const tools = await resolveMediaBinaries();
-    if (tools.ffmpeg && tools.ffprobe) {
-      const res = await post('link-preview', { videoUrl: 'http://localhost/private.mp4' });
-      assert.equal((await res.json()).code, hosted ? 'PREVIEW_UNAVAILABLE' : 'UNSAFE_URL');
-    }
-  }
-});
+test('studio auth: loopback local use allowed, public host fails closed', async () => {
+  const local = new Request('http://127.0.0.1:8070/studio/api/remake/adapt/link-preview');
+  assert.equal(studioAuthRequired(local, {}), false);
+  assert.equal(await isStudioAuthenticated(local, {}), true);
 
-test('preview obtains a local cover and duration, never re-downloads, and consumes only the matching receipt', async t => {
-  const tools = await resolveMediaBinaries();
-  if (!tools.ffprobe || !tools.ffmpeg) return t.skip('FFmpeg is unavailable');
-  const previews = new LinkPreviews();
-  const url = 'https://example.org/night.mp4';
-  let count = 0;
-  let file = '';
-  const preview = await previews.prepare(url, new AbortController().signal, async (_, dir) => {
-    count++;
-    file = path.join(dir, 'source.mp4');
-    await copyFile(path.resolve('examples/short-drama-neon-rain/final.mp4'), file);
-    return file;
+  const publicNoCookie = new Request('http://127.0.0.1:8070/studio/api/remake/adapt/link-preview', {
+    headers: { 'x-forwarded-host': 'nightbar.net', host: '127.0.0.1:8070' },
   });
-  t.after(() => previews.release(preview.id));
-  assert.equal(preview.title, 'night.mp4');
-  assert.match(preview.cover!, /^data:image\/jpeg;base64,/);
-  assert.equal(Math.floor(preview.durationSec), 10);
-  await assert.rejects(previews.consume(preview.id, url + 'x', async () => {}), { code: 'PREVIEW_EXPIRED' });
-  await previews.consume(preview.id, url, async path => {
-    assert.equal(path, file);
-    await access(path);
+  assert.equal(studioAuthRequired(publicNoCookie, {}), true);
+  assert.equal(await isStudioAuthenticated(publicNoCookie, {}), false);
+
+  const publicCookie = new Request('http://127.0.0.1:8070/x', {
+    headers: { 'x-forwarded-host': 'nightbar.net', cookie: 'studio_session=abc' },
   });
-  await assert.rejects(access(file), { code: 'ENOENT' });
-  await assert.rejects(previews.consume(preview.id, url, async () => {}), { code: 'PREVIEW_EXPIRED' });
-  assert.equal(count, 1);
+  const okFetch = async () => new Response('{"authenticated":true}', { status: 200 });
+  const noFetch = async () => new Response('{"authenticated":false}', { status: 401 });
+  const downFetch = async () => { throw new Error('down'); };
+  assert.equal(await isStudioAuthenticated(publicCookie, {}, okFetch as never), true);
+  assert.equal(await isStudioAuthenticated(publicCookie, {}, noFetch as never), false);
+  assert.equal(await isStudioAuthenticated(publicCookie, {}, downFetch as never), false);
 });
 
-test('shutdown aborts active downloads and removes ready and partial previews', async t => {
-  const tools = await resolveMediaBinaries();
-  if (!tools.ffprobe || !tools.ffmpeg) return t.skip('FFmpeg is unavailable');
-  const previews = new LinkPreviews();
-  t.after(() => previews.close());
-  const url = 'https://example.org/preview.mp4';
-  const signal = new AbortController().signal;
-  const dirs: string[] = [];
-  await previews.prepare(url, signal, async (_, dir) => {
-    dirs.push(dir);
-    const file = path.join(dir, 'source.mp4');
-    await copyFile(path.resolve('examples/short-drama-neon-rain/final.mp4'), file);
-    return file;
+test('unauthenticated public link-preview call returns 401', async context => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'night-tv-preview-'));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const app = new Hono();
+  registerRemakeRoutes(app, {
+    store: new ProjectStore(root),
+    providers: {} as never,
   });
-  const started = Promise.withResolvers<void>();
-  const pending = previews.prepare(url, signal, async (_, dir, options) => {
-    dirs.push(dir);
-    started.resolve();
-    return new Promise<string>((_, reject) => options!.signal!.addEventListener('abort', () => reject(new Error('closed'))));
+  const response = await app.request('/api/remake/adapt/link-preview', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      host: '127.0.0.1:8070',
+      origin: 'https://nightbar.net',
+      'x-forwarded-host': 'nightbar.net',
+    },
+    body: JSON.stringify({ videoUrl: 'https://example.com/video.mp4' }),
   });
-  const failed = assert.rejects(pending, /closed/);
-  await started.promise;
-  await previews.close();
-  await failed;
-  await assert.rejects(previews.prepare(url, signal), { name: 'AbortError' });
-  for (const dir of dirs) await assert.rejects(access(dir), { code: 'ENOENT' });
-});
-
-test('HTTP and tunneled transfers share one hard byte limit, including retries', async () => {
-  const { upstreamBudget } = await import('../server/remake/url-ingest.ts');
-  const controller = new AbortController();
-  let calls = 0;
-  const meter = upstreamBudget(controller, () => calls++, 5);
-  meter().end('abc');
-  meter().end('de');
-  assert.equal(controller.signal.aborted, false);
-  const retry = meter();
-  retry.end('f');
-  assert.equal(retry.read(), null);
-  assert.equal(controller.signal.reason.status, 413);
-  assert.equal(controller.signal.reason.code, 'MEDIA_TOO_LARGE');
-  assert.equal(calls, 2);
-});
-
-test('resolver subprocess cannot inherit credentials, proxies or an arbitrary PATH', async () => {
-  const { resolverEnvironment } = await import('../server/remake/url-ingest.ts');
-  const child = resolverEnvironment({ PATH: '/fake', HOME: '/private', HTTPS_PROXY: 'private',
-    ATLASCLOUD_API_KEY: 'private', NODE_OPTIONS: 'private', PYTHONPATH: 'private', LANG: 'en_US.UTF-8' }, '/work');
-  assert.equal(child.HOME, '/work');
-  assert.equal(child.LANG, 'en_US.UTF-8');
-  assert.notEqual(child.PATH, '/fake');
-  assert.ok(!JSON.stringify(child).includes('private'));
-});
-
-test('steady upstream progress refreshes the idle timer but cannot extend the ten-minute deadline', async t => {
-  const { downloadTimers } = await import('../server/remake/url-ingest.ts');
-  const timers = new Map<number, { fire: () => void; refresh: ReturnType<typeof t.mock.fn> }>();
-  t.mock.method(globalThis, 'setTimeout', (fire: () => void, ms: number) => {
-    const timer = { fire, refresh: t.mock.fn() };
-    timers.set(ms, timer);
-    return timer;
-  });
-  t.mock.method(globalThis, 'clearTimeout', () => {});
-  const controller = new AbortController();
-  const { progress, dispose } = downloadTimers(controller);
-  progress();
-  progress();
-  assert.equal(timers.get(120_000)!.refresh.mock.callCount(), 2);
-  assert.equal(timers.get(600_000)!.refresh.mock.callCount(), 0);
-  timers.get(600_000)!.fire();
-  assert.equal(controller.signal.aborted, true);
-  dispose();
+  assert.equal(response.status, 401);
+  const body = await response.json() as { code?: string };
+  assert.equal(body.code, 'LOGIN_REQUIRED');
 });

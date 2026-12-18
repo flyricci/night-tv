@@ -1,10 +1,7 @@
-import { BRAND } from '../../shared/brand.ts';
-import { projectArchiveExtension } from '../../shared/asset-drop.ts';
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { AspectRatio, CanvasNode } from '../../shared/types.ts';
-import { previewToolResult } from './turn-progress.ts';
 import { storedAsset } from '../projects/asset-paths.ts';
 import { createLocalPathRedactor } from '../projects/archive.ts';
 import {
@@ -197,8 +194,8 @@ async function writeArchive(root: string, filename: string, buffer: Buffer, sign
     if (error.code !== 'EEXIST') throw error;
   });
   await checkProjectPath(root, 'exports');
-  const stem = filename.slice(0, filename.length - (projectArchiveExtension(filename)?.length ?? 0)).replace(/[^\p{L}\p{N}_-]/gu, '-').slice(0, 48);
-  const file = `${stem || 'project'}-${randomUUID()}${BRAND.internal.primaryArchiveExt}`;
+  const stem = filename.replace(/\.(?:opendesign-tv|opentv)\.zip$/i, '').replace(/[^\p{L}\p{N}_-]/gu, '-').slice(0, 48);
+  const file = `${stem || 'project'}-${randomUUID()}.opendesign-tv.zip`;
   await writeFile(path.join(directory, file), buffer, { flag: 'wx', signal });
   return 'exports/' + file;
 }
@@ -253,7 +250,7 @@ async function toResult(
   sanitize: Awaited<ReturnType<typeof resultSanitizer>>,
 ): Promise<OpenTvToolResult> {
   const data = payload.structuredContent ?? {};
-  let text = payload.isError && data.code !== 'node_validation_error'
+  const text = payload.isError && data.code !== 'node_validation_error'
     ? sanitize(payload.content.map(part => part.text).join('\n'))
     : JSON.stringify(data, (key, value) => {
         // Tool previews live in session history, shared across both API mounts.
@@ -262,11 +259,6 @@ async function toResult(
         if (typeof value !== 'boolean' && secretField.test(key)) return '[redacted]';
         return typeof value === 'string' ? sanitize(value, key) : value;
       });
-  // Without a bound turn there is no paging layer. Keep oversized tool
-  // responses valid JSON and only summarize content after redaction.
-  if (!payload.isError && text.length > maxText) {
-    text = JSON.stringify({ ...previewToolResult(name, JSON.parse(text), text.length), truncated: true });
-  }
   const result: OpenTvToolResult = {
     content: [{ type: 'text', text: text.length > maxText
       ? text.slice(0, maxText) + '\n[Result truncated. Request a smaller selection or a single node.]'
