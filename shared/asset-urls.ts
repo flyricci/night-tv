@@ -47,14 +47,34 @@ export function localAssetLocation(asset: AssetLocation) {
   return { relativePath: isSafeRelativeAssetPath(relativePath) ? relativePath : '', sourceProjectId };
 }
 
+// NightBar TV: template node assets live on upstream CDNs (tapnow/liblib)
+// that many visitor browsers cannot reach directly, so canvas nodes showed
+// "无法读取素材". Route those hosts through our own caching proxy instead.
+const PROXIED_ASSET_HOSTS = new Set([
+  'files.tapnow.media',
+  'app.tapnow.media',
+  'libtv-res.liblib.art',
+  'r.open-design.ai',
+]);
+
+export function proxiedAssetUrl(url: string, apiBase = standaloneApiPrefix): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'https:' && PROXIED_ASSET_HOSTS.has(parsed.hostname)) {
+      return `${apiBase.replace(/\/+$/, '')}/remote-asset?u=${encodeURIComponent(url)}`;
+    }
+  } catch { /* fall through */ }
+  return url;
+}
+
 export function buildAssetUrl(
   projectId: string | null | undefined,
   asset: AssetLocation | string,
   apiBase = standaloneApiPrefix,
 ): string {
-  if (typeof asset === 'string' && isExternalAssetUrl(asset)) return asset;
+  if (typeof asset === 'string' && isExternalAssetUrl(asset)) return proxiedAssetUrl(asset, apiBase);
   const ref = typeof asset === 'string' ? { relativePath: asset } : asset;
-  if (ref.url && isExternalAssetUrl(ref.url)) return ref.url;
+  if (ref.url && isExternalAssetUrl(ref.url)) return proxiedAssetUrl(ref.url, apiBase);
   const { relativePath, sourceProjectId } = localAssetLocation(ref);
   const owner = sourceProjectId || projectId;
   if (!owner || !relativePath) return '';

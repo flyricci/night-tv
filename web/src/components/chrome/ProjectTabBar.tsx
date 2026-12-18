@@ -1,10 +1,7 @@
-import { usePricingSurface } from '../../store/usePricingSurface';
-import { BRAND } from '@shared/brand';
-import { visibleInterval } from '@/utils/visibleInterval';
 import { API_ENV } from '@shared/api-environment';
 import { Badge } from 'open-design-ui/badge';
 import { PortalContainer } from "../../productRoot";
-import { useWindowInsets } from './useWindowInsets';
+import { getHost, titleBar } from '../../host';
 import { use, useEffect, useState } from 'react';
 import RiArrowDownSLine from 'open-design-ui/icons/arrow-down-s-line';
 import RiArrowRightLine from 'open-design-ui/icons/arrow-right-line';
@@ -29,12 +26,9 @@ import {
   readRepositoryStars,
   STARS_REFRESH_MS,
 } from '../../utils/githubRepository';
-import { canOpenPricingPage } from '../billing/Billing';
-import { CommunityChat } from '../common/CommunityChat';
+import { canOpenPricingPage, WalletBalance } from '../billing/Billing';
 import { OpenTvMark } from '../common/OpenTvMark';
 import { GlobalAccountMenu } from './GlobalAccountMenu';
-import { HomeCampaignBanner, HomeCampaignDialog } from './HomeCampaignDialog';
-import { useHomePlacements } from './useHomePlacements';
 import { useProjectActions } from './ProjectActions';
 
 const compactStars = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
@@ -42,7 +36,7 @@ const compactStars = new Intl.NumberFormat('en', { notation: 'compact', maximumF
 function GitHubStarLink() {
   const mounted = use(PortalContainer) !== undefined;
   const locale = useAppStore((s) => s.locale);
-  const [stars, setStars] = useState(peekRepositoryStars);
+  const [stars, setStars] = useState<number>(peekRepositoryStars);
 
   useEffect(() => {
     if (mounted) return;
@@ -53,18 +47,21 @@ function GitHubStarLink() {
         if (!cancelled) setStars(value);
       });
     };
-    const stop = visibleInterval(refresh, STARS_REFRESH_MS);
+    refresh();
+    const timer = window.setInterval(refresh, STARS_REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
     return () => {
       cancelled = true;
-      stop();
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
     };
   }, [mounted]);
 
-  const action = locale === 'zh-CN' ? `在 GitHub 上为 ${BRAND.displayName} 点 Star` : `Star ${BRAND.displayName} on GitHub`;
+  const action = locale === 'zh-CN' ? '在 GitHub 上为 Night TV 点 Star' : 'Star Night TV on GitHub';
   const label = stars === undefined ? action : `${action} · ${stars.toLocaleString(locale)}`;
   return (
     <a
-      className="otv-header-pill otv-github-stars"
+      className="otv-github-stars"
       data-odui-component="link-button"
       data-icon-tooltip-side="bottom"
       data-testid="github-stars-link"
@@ -76,11 +73,9 @@ function GitHubStarLink() {
       onClick={() => trackUiClick('project_tab_bar', 'open_github')}
     >
       <GitHubIcon size={15} aria-hidden="true" />
-      {stars !== undefined && (
-        <span className="otv-github-stars-count" aria-hidden="true">
-          {compactStars.format(stars)}
-        </span>
-      )}
+      <span className="otv-github-stars-count" aria-hidden="true">
+        {compactStars.format(stars)}
+      </span>
     </a>
   );
 }
@@ -106,13 +101,11 @@ export function ProjectTabBar() {
   const navigate = useNavigate();
 
   const notices = useAppStore(s => s.runtimeConfig.notices);
-  const surface = usePricingSurface();
-  const homeTab = pathToHomeTab(location.pathname);
-  const viewingMembership = homeTab === 'pricing' && surface !== 'wallet';
-  const pricingEnabled = useAppStore(s => s.runtimeConfig.featureFlags.pricingPageEnabled);
-  const promotionEnabled = pricingEnabled && !viewingMembership && !notices.length;
-  const announcementDismissed = useAppStore(s => s.announcementDismissed);
+  const showAnnouncement = useAppStore(s =>
+    !s.announcementDismissed && s.runtimeConfig.featureFlags.pricingPageEnabled && !notices.length);
+  const hasBanner = showAnnouncement || notices.length > 0;
   const dismissAnnouncement = useAppStore((s) => s.dismissAnnouncement);
+  const homeTab = pathToHomeTab(location.pathname);
   const isHome = homeTab === 'home';
 
   const { projects, navigateToProject, busy, handleQuickNew } = useProjectActions();
@@ -125,20 +118,17 @@ export function ProjectTabBar() {
   const openPricingPage = useAppStore(s => s.openPricingPage);
   const inPortal = use(PortalContainer) !== undefined;
   const standalone = useAppStore(s => s.standalone);
-  const hasPricingPage = pricing && !inPortal && canOpenPricingPage(standalone);
+  const showWallet = pricing && !inPortal && canOpenPricingPage(standalone);
 
-  const busyWithModal = useAppStore(s => Boolean(s.modal));
-  const campaign = useHomePlacements(isHome && promotionEnabled && hasPricingPage, locale, !busyWithModal);
-  const showAnnouncement = promotionEnabled && (Boolean(campaign.banner) || !announcementDismissed);
-  const hasBanner = showAnnouncement || notices.length > 0;
   const parsedWorkspace = parseWorkspacePath(location.pathname);
-  const windowInsets = useWindowInsets();
+  const host = getHost();
+  const windowInsets = host.available(titleBar) ? host.insets : undefined;
   useElementViewed(
     showAnnouncement,
-    showAnnouncement ? campaign.banner?.id ?? 'home_banner:promo' : null,
+    showAnnouncement ? 'home_banner:promo' : null,
     'home_banner',
     'promo_banner',
-    { hook_id: 'home_banner_pricing', ...campaign.banner?.tracking },
+    { hook_id: 'home_banner_pricing' },
   );
 
   const handleCloseTab = async (pid: string) => {
@@ -153,14 +143,14 @@ export function ProjectTabBar() {
   };
 
   // Keep space for window controls when the desktop title bar has no announcement.
-  const sidebarOnly = homeTab && !isHome && (!windowInsets || hasBanner)
+  const sidebarOnly = !showWallet && homeTab && !isHome && (!windowInsets || hasBanner)
     && !projects.some(project => openProjectIds.includes(project.id));
 
   const tabBar = (
     <header
       className={homeTab ? 'otv-row1 otv-row1-with-sidebar' : 'otv-row1'}
       data-sidebar-only={(sidebarOnly && API_ENV !== 'test') || undefined}
-      style={hasBanner ? undefined : { paddingRight: windowInsets?.paddingRight, minHeight: windowInsets?.minHeight }}
+      style={hasBanner ? undefined : { paddingRight: windowInsets?.paddingRight }}
       data-testid="project-tab-bar"
     >
       <div className="otv-row1-left">
@@ -168,20 +158,21 @@ export function ProjectTabBar() {
           className="otv-row1-start"
           style={hasBanner ? undefined : { paddingLeft: windowInsets?.paddingLeft }}
           // Window controls share this row when the announcement is closed; the full
-          // product wordmark no longer fits, so only the mark is shown.
+          // "Night TV" wordmark no longer fits, so only the mark is shown.
           data-window-inset={(!hasBanner && Boolean(windowInsets?.paddingLeft)) || undefined}
         >
           {homeTab ? (
-            <Link
-              to="/"
+            <a
+              href="/"
               className="otv-brand-lockup"
-              aria-label={BRAND.displayName}
+              aria-label="返回 nightbar.net 首页"
+              title="返回 nightbar.net 首页"
               data-testid="sidebar-brand-link"
               onClick={() => trackUiClick('sidebar', 'brand_logo')}
             >
               <OpenTvMark size={20} className="otv-brand-lockup-mark" />
-              <span className="otv-wordmark">{BRAND.displayName}</span>
-            </Link>
+              <span className="otv-wordmark">Night TV</span>
+            </a>
           ) : (
             <IconButton
               type="button"
@@ -202,7 +193,7 @@ export function ProjectTabBar() {
           {locale === 'zh-CN' ? 'TEST 环境' : 'TEST'}
         </Badge>}
 
-        <div className="otv-row1-tabs" role="tablist" aria-label={t.desktopControls.projects}>
+        <div className="otv-row1-tabs" role="tablist" aria-label="Open projects">
           {openProjectIds.map((pid) => {
             const proj = projects.find((p) => p.id === pid);
             if (!proj) return null;
@@ -212,16 +203,6 @@ export function ProjectTabBar() {
                 key={pid}
                 role="tab"
                 aria-selected={isActive}
-                aria-label={proj.name}
-                tabIndex={0}
-                onKeyDown={event => {
-                  if (event.currentTarget !== event.target) return;
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    event.currentTarget.click();
-                  }
-                }}
                 className={`otv-tab-pill ${isActive ? 'active' : ''}`}
                 onClick={() => {
                   trackUiClick('project_tab_bar', 'switch_project_tab', {
@@ -298,12 +279,8 @@ export function ProjectTabBar() {
       </div>
 
       <div className="otv-row1-right">
-        {isHome && (
-          <>
-            <CommunityChat header />
-            <GitHubStarLink />
-          </>
-        )}
+        {isHome && <GitHubStarLink />}
+        {showWallet && !parsedWorkspace && <WalletBalance />}
 
         {parsedWorkspace && (
           <>
@@ -338,17 +315,7 @@ export function ProjectTabBar() {
           </div>
         </aside>
       )}
-      {campaign.modal && (
-        <HomeCampaignDialog locale={locale} item={campaign.modal} onClose={campaign.close}
-          onPricing={() => openPricingPage('home_campaign_pricing', false, campaign.modal?.tracking)} />
-      )}
-      {campaign.banner ? (
-        <aside className="otv-announcement" data-campaign={campaign.banner.id} aria-label={campaign.banner.label}
-          ref={observeNoticeHeight} style={windowInsets}>
-          <HomeCampaignBanner locale={locale} item={campaign.banner} onClose={campaign.dismiss}
-            onPricing={() => openPricingPage('home_banner_pricing', false, campaign.banner?.tracking)} />
-        </aside>
-      ) : showAnnouncement && (
+      {showAnnouncement && (
         <aside className="otv-announcement" style={windowInsets}>
           <div className="otv-announcement-content">
             <span className="otv-announcement-copy">{t.home.announcement}</span>
@@ -359,7 +326,7 @@ export function ProjectTabBar() {
               disabled={!pricing}
               title={pricing ? undefined : t.app.hostBillingUnavailable}
               onClick={() => {
-                if (hasPricingPage) return openPricingPage('home_banner_pricing');
+                if (showWallet) return openPricingPage('home_banner_pricing');
                 trackUiClick('home_banner', 'open_pricing', { hook_id: 'home_banner_pricing' });
                 openModal('pricing', undefined, 'home_banner_pricing');
               }}

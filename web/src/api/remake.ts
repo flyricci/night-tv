@@ -19,8 +19,8 @@ import type {
   RemakeShotPatch,
   RemakeShotState,
 } from '@shared/remake-types';
-import { ApiError, apiRequest } from './client';
-import { detectClientSurface, getTrackingRequestHeaders, shouldSuppressServerTracking } from '../tracking/tracert';
+import { ApiError } from './client';
+import { apiUrl, maybeRedirectToStudioLogin } from './transport';
 
 export interface CreateRemakeSessionInput {
   videoFile?: File;
@@ -106,7 +106,6 @@ export interface RemakeRoleResult {
 }
 
 export interface AnalyzeReferenceRequest {
-  previewId?: string;
   videoFile?: File;
   sampleId?: string;
   videoUrl?: string;
@@ -125,13 +124,6 @@ export interface AnalyzeReferenceResult {
   analysis: AdaptAnalysis;
   /** True when the server returned a stored breakdown instead of running a new one. */
   reused: boolean;
-}
-
-export interface AdaptLinkPreview {
-  id: string;
-  title: string;
-  durationSec: number;
-  cover?: string;
 }
 
 export interface AdaptLookupRequest {
@@ -205,10 +197,32 @@ function sessionUrl(projectId: string, suffix = ''): string {
   return `${SESSIONS_URL}/${encodeURIComponent(projectId)}${suffix}`;
 }
 
+// Night TV is mounted under /studio, so remake calls written against the
+// upstream /api/remake routes must go through the transport prefix
+// (/studio/api/remake) like every other API module.
+function remakeUrl(url: string): string {
+  return apiUrl(url.replace(/^\/api(?=\/|$)/, ''));
+}
+
+// Media URLs in remake payloads (sample covers, adapt frames, cast portraits)
+// are also written as /api/remake/...; rebase them for the browser.
+function rebaseRemakeUrls(value: unknown): unknown {
+  if (typeof value === 'string') {
+    return value.startsWith('/api/remake/') ? remakeUrl(value) : value;
+  }
+  if (Array.isArray(value)) return value.map(rebaseRemakeUrls);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, rebaseRemakeUrls(item)]),
+    );
+  }
+  return value;
+}
+
 function parseBody(text: string): unknown {
   if (!text) return undefined;
   try {
-    return JSON.parse(text);
+    return rebaseRemakeUrls(JSON.parse(text));
   } catch {
     return text;
   }
@@ -222,26 +236,19 @@ function toApiError(status: number, parsed: unknown): ApiError {
   return new ApiError(message, status, parsed);
 }
 
-function remakeTrackingHeaders(): Record<string, string> {
-  const surface = detectClientSurface();
-  const suppressTracking = shouldSuppressServerTracking();
-  return {
-    ...(surface === 'desktop' ? { 'X-OpenTV-Surface': 'desktop' } : {}),
-    ...(suppressTracking ? { 'X-OpenTV-DNT': '1' } : getTrackingRequestHeaders()),
-  };
-}
-
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
+  const res = await fetch(remakeUrl(url), {
     ...init,
     headers: {
       ...(init?.body instanceof FormData || !init?.body ? {} : { 'Content-Type': 'application/json' }),
-      ...remakeTrackingHeaders(),
       ...(init?.headers ?? {}),
     },
   });
   const parsed = parseBody(await res.text());
-  if (!res.ok) throw toApiError(res.status, parsed);
+  if (!res.ok) {
+    maybeRedirectToStudioLogin(res.status, parsed, init?.method, url);
+    throw toApiError(res.status, parsed);
+  }
   return parsed as T;
 }
 
@@ -253,10 +260,7 @@ function postJson<T>(url: string, body: unknown, method: 'POST' | 'PATCH' = 'POS
 function uploadForm<T>(url: string, form: FormData, onProgress?: (fraction: number) => void): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', url);
-    for (const [key, value] of Object.entries(remakeTrackingHeaders())) {
-      xhr.setRequestHeader(key, value);
-    }
+    xhr.open('POST', remakeUrl(url));
     xhr.upload.onprogress = (evt) => {
       if (evt.lengthComputable && evt.total > 0) onProgress?.(evt.loaded / evt.total);
     };
@@ -265,6 +269,7 @@ function uploadForm<T>(url: string, form: FormData, onProgress?: (fraction: numb
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve(parsed as T);
       } else {
+        maybeRedirectToStudioLogin(xhr.status, parsed, 'POST', url);
         reject(toApiError(xhr.status, parsed));
       }
     };
@@ -286,8 +291,6 @@ function compact<T extends Record<string, unknown>>(value: T): Partial<T> {
 function normalizeResult(data: { session: RemakeSession; job?: RemakeJob | null }): RemakeSessionResult {
   return { session: data.session, job: data.job ?? data.session.job ?? null };
 }
-
-const adaptBase = '/api/remake/adapt';
 
 export const remakeApi = {
   async getCapabilities(): Promise<RemakeCapabilities> {
@@ -321,8 +324,14 @@ export const remakeApi = {
   },
 
   async listSessions(): Promise<RemakeSession[]> {
-    const data = await request<{ sessions: RemakeSession[] }>(SESSIONS_URL);
-    return data.sessions ?? [];
+    try {
+      const data = await request<{ sessions: RemakeSession[] }>(SESSIONS_URL);
+      return data.sessions ?? [];
+    } catch (err) {
+      // Guests have no records; show the empty state instead of an error.
+      if (err instanceof ApiError && err.status === 401) return [];
+      throw err;
+    }
   },
 
   async createSession(
@@ -504,8 +513,14 @@ export const remakeApi = {
   },
 
   async listAdaptSessions(): Promise<AdaptSessionSummary[]> {
-    const data = await request<{ sessions: AdaptSessionSummary[] }>('/api/remake/adapt/sessions');
-    return data.sessions ?? [];
+    try {
+      const data = await request<{ sessions: AdaptSessionSummary[] }>('/api/remake/adapt/sessions');
+      return data.sessions ?? [];
+    } catch (err) {
+      // Guests have no breakdown records; empty state, not a red error bar.
+      if (err instanceof ApiError && err.status === 401) return [];
+      throw err;
+    }
   },
 
   /** Without `runId` the server opens the most recently updated adaptation of this source. */
@@ -517,15 +532,8 @@ export const remakeApi = {
     return { ...data, runs: data.runs ?? [], activeRunId: data.activeRunId ?? null };
   },
 
-  previewAdaptLink: (videoUrl: string, signal: AbortSignal) =>
-    apiRequest<AdaptLinkPreview>(adaptBase + '/link-preview', {
-      method: 'POST', body: JSON.stringify({ videoUrl }), signal,
-    }),
-  releaseAdaptLink: (id: string) =>
-    apiRequest<void>(adaptBase + '/link-preview/' + encodeURIComponent(id), { method: 'DELETE' }),
-
   async lookupAdaptSource(input: AdaptLookupRequest, signal?: AbortSignal): Promise<AdaptLookupResult> {
-    const data = await request<AdaptLookupResult>(adaptBase + '/lookup', {
+    const data = await request<AdaptLookupResult>('/api/remake/adapt/lookup', {
       method: 'POST',
       body: JSON.stringify(compact({ ...input })),
       signal,
@@ -675,7 +683,8 @@ export function remakeErrorMessage(
  */
 export function withMediaKey(url: string | null | undefined, key: number | string): string | undefined {
   if (!url) return undefined;
-  return `${url}${url.includes('?') ? '&' : '?'}v=${encodeURIComponent(String(key))}`;
+  const rebased = url.startsWith('/api/remake/') ? remakeUrl(url) : url;
+  return `${rebased}${rebased.includes('?') ? '&' : '?'}v=${encodeURIComponent(String(key))}`;
 }
 
 export function formatCopy(template: string, values: Record<string, string | number>): string {

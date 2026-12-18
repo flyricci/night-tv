@@ -1,11 +1,10 @@
-import { BRAND } from './brand.ts';
 import { canvasPortMode, getNodeOutputPorts } from './canvas-ports.ts';
 import { hasAnySelectedPreset } from './node-presets.ts';
 import { getFrameReferenceConflictModel, isModelAvailable, matchOpenDesignModel, modelMatchesMediaMode } from './model-capabilities.ts';
 import { isSeedanceModel } from './compatible-provider.ts';
 import { atlasUpscalerForNode, findCuratedModel, resolveModelAlias, validUpscaleSpec } from './model-presets.ts';
 import {
-  collectCanvasMediaRefs, isWorkflowSource,
+  collectCanvasMediaRefs,
   isLocalRelativeMediaPath,
   mediaBaseName,
   mediaHealthKey,
@@ -15,10 +14,19 @@ import {
   type MediaInputInvalidReason,
   type MediaInputKind,
 } from './media-refs.ts';
-import type { AssetRef, AssetRole, CanvasDocument, CanvasNode, CanvasNodeData, ModelDescriptor, NodeType, StoryEntity } from './types.ts';
+import type {
+  AssetRef,
+  AssetRole,
+  CanvasDocument,
+  CanvasNode,
+  CanvasNodeData,
+  ModelDescriptor,
+  NodeType,
+  StoryEntity,
+} from './types.ts';
 
 export {
-  collectCanvasMediaRefs, isWorkflowSource,
+  collectCanvasMediaRefs,
   isLocalRelativeMediaPath,
   mediaHealthKey,
   type ConsumedMediaRef,
@@ -226,8 +234,8 @@ const VALIDATION_MESSAGES: Record<
     en: 'Editor node requires at least one upstream video or image clip.',
   },
   media_input_cross_project: {
-    zh: `这个工具只能使用当前项目的素材。请在 ${BRAND.displayName} 中将跨项目引用的素材复制到当前项目，改用副本后重试。`,
-    en: `This tool cannot use media from another project. In ${BRAND.displayName}, copy the media into the current project, select the copy and try again.`,
+    zh: '这个工具只能使用当前项目的素材。请在 NightBar TV 中将跨项目引用的素材复制到当前项目，改用副本后重试。',
+    en: 'This tool cannot use media from another project. In NightBar TV, copy the media into the current project, select the copy and try again.',
   },
   media_input_missing: {
     zh: '上游输入素材文件不存在或已被移走，请重新上传或替换有效素材后重试。',
@@ -950,7 +958,7 @@ function hasConsistencyPrompt(
   });
 }
 
-export function getOrderedIncomingEntries(
+function getOrderedIncomingEntries(
   canvas: CanvasDocument | undefined,
   nodeId: string,
 ): Array<{ edge: CanvasDocument['edges'][number]; source: CanvasNode }> {
@@ -1281,12 +1289,15 @@ export function collectConsumedNodeMediaRefs(
     return consumed;
   }
 
-  // The editor interleaves connected stills and videos in spatial order.
-  for (const vid of videoEntries) {
-    if (!vid.planned) push('video', vid.key, vid.label, vid.sourceProjectId);
-  }
-  for (const img of imageEntries) {
-    if (!img.planned) push('image', img.key, img.label, img.sourceProjectId);
+  // editor node
+  if (videoEntries.length > 0) {
+    for (const vid of videoEntries) {
+      if (!vid.planned) push('video', vid.key, vid.label, vid.sourceProjectId);
+    }
+  } else {
+    for (const img of imageEntries) {
+      if (!img.planned) push('image', img.key, img.label, img.sourceProjectId);
+    }
   }
   for (const aud of audioEntries) {
     if (!aud.planned) push('audio', aud.key, aud.label, aud.sourceProjectId);
@@ -1501,7 +1512,9 @@ export function* workflowInputIssues(
 ) {
   if (!canvas) return;
   const targetSet = nodeIds && nodeIds.length > 0 ? new Set(nodeIds) : undefined;
-  const nodes = canvas.nodes.filter(n => (!targetSet || targetSet.has(n.id)) && !isWorkflowSource(canvas, n));
+  const nodes = targetSet
+    ? canvas.nodes.filter((n) => targetSet.has(n.id))
+    : canvas.nodes;
   if (nodes.length === 0) return;
 
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));

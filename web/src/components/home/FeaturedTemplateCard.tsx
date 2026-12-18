@@ -1,5 +1,5 @@
 import RiPlayFill from 'open-design-ui/icons/play-fill';
-import { Button, buttonClasses, buttonSizes } from 'open-design-ui/button';
+import { Button } from 'open-design-ui/button';
 import { useAppStore } from '../../store/useAppStore';
 import { useI18n } from '../../store/useI18n';
 import { TemplateCoverImage } from './TemplateCoverImage';
@@ -30,7 +30,7 @@ export function FeaturedTemplateCard({
   const zh = useAppStore(s => s.locale === 'zh-CN');
   const fallback = <span className="otv-featured-fallback" aria-hidden="true">{title}</span>;
   const action = (
-    <span className={buttonClasses('primary', buttonSizes.lg)}>
+    <span className="nb-template-use-btn">
       {mode === 'canvas' ? t.home.useTemplate : (zh ? '做同款' : 'Remix')}
     </span>
   );

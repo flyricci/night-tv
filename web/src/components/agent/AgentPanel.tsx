@@ -1,6 +1,5 @@
-import { BRAND } from '@shared/brand';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useI18n } from '@/store/useI18n';
+import { getTranslations } from '@/i18n';
 import { normalizeTrackingAgentId, normalizeTrackingModelId } from '@shared/tracking-config';
 import { trackUiClick } from '@/tracking/tracert';
 import { useElementViewed } from '@/tracking/useElementViewed';
@@ -65,7 +64,10 @@ import type {
 import { publicSkillTrackingId } from '@shared/skill-catalog';
 import { api } from '@/api/client';
 import { GenerationModelMentions } from './GenerationModelMentions';
-import { ComposerAttachmentTray, FileKindIcon } from '@/components/common/ComposerAttachmentTray';
+import {
+  ComposerAttachmentTray,
+  FileKindIcon,
+} from '@/components/common/ComposerAttachmentTray';
 import { useAgentTextModels } from '../../store/useAgentTextModels';
 import { agentDraftKey, agentDraftScope, canvasKey, useAppStore } from '@/store/useAppStore';
 import { useSkillsStore } from '@/store/useSkillsStore';
@@ -124,7 +126,6 @@ function useCanvasDraftField<T extends string | MentionItem[] | AssetRef[]>(key:
 }
 
 export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock }) => {
-  const t = useI18n();
   const locale = useAppStore((s) => s.locale);
   const activeProjectId = useAppStore((s) => s.activeProjectId);
   const activeCanvasId = useAppStore((s) => s.activeCanvasId);
@@ -194,7 +195,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
     return canvasSessions.find((s) => s.id === activeSessionId) ?? canvasSessions[0];
   }, [canvasSessions, activeSessionId]);
 
-  const { markRead, isUnread } = useReadTaskResults(agentTasks);
+  const { markRead, isUnread } = useReadTaskResults();
 
   // A setup retry can create a session before the server accepts the turn.
   // Keep the originating composer until confirmation, so rejection and acceptance use one draft.
@@ -305,7 +306,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
     if (currentAgentId === 'opentv-native') {
       return {
         id: 'opentv-native',
-        label: isZh ? `${BRAND.displayName} 智能导演` : `${BRAND.displayName} Native`,
+        label: isZh ? 'Night TV 智能导演' : 'Night TV Native',
         bin: 'builtin',
         installed: true,
         builtin: true,
@@ -324,7 +325,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
     if (currentAgentId !== 'opentv-native') {
       alts.push({
         id: 'opentv-native',
-        label: isZh ? `${BRAND.displayName} 智能导演` : `${BRAND.displayName} Native`,
+        label: isZh ? 'Night TV 智能导演' : 'Night TV Native',
       });
     }
     for (const ag of discoveredAgents) {
@@ -402,8 +403,14 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
 
   // Mark active session completed turn as read when viewed
   useEffect(() => {
-    if (activeSession && agentDock !== 'closed' && activeSession.state !== 'running') {
-      markRead(summarizeAgentSession(activeSession));
+    if (
+      activeSession &&
+      agentDock !== 'closed' &&
+      activeSession.state !== 'running' &&
+      activeSession.state !== 'waiting' &&
+      activeSession.lastTurnId
+    ) {
+      markRead(activeSession.id, activeSession.lastTurnId);
     }
   }, [activeSession, agentDock, markRead]);
 
@@ -506,8 +513,8 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
   const unreadCount = useMemo(() => {
     const curProjectTasks = sessions.map((s) => summarizeAgentSession(s, activeProject?.name));
     const allMap = new Map<string, ReturnType<typeof summarizeAgentSession>>();
-    for (const t of agentTasks) allMap.set(`${t.projectId}:${t.id}`, t);
-    for (const t of curProjectTasks) allMap.set(`${t.projectId}:${t.id}`, t);
+    for (const t of agentTasks) allMap.set(t.id, t);
+    for (const t of curProjectTasks) allMap.set(t.id, t);
     let count = 0;
     for (const t of allMap.values()) {
       if (isUnread(t)) count += 1;
@@ -637,7 +644,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
   }) => {
     if (!activeProjectId || !activeCanvasId || updating || sending) return;
     if (patch.mode === 'auto' && currentMode !== 'auto' && createdByAgent &&
-      !await useAppStore.getState().requestConfirmation(isZh
+      !window.confirm(isZh
         ? `允许在「${canvas?.name}」生成媒体？整图运行仍需另行选择。`
         : `Allow media generation in ${canvas?.name}? Running the whole canvas still requires a separate choice.`)) return;
     const values = { ...choices };
@@ -764,8 +771,8 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
       const nextAgentLabel =
         next.agentId === 'opentv-native'
           ? ctx.isZh
-            ? `${BRAND.displayName} 智能导演`
-            : `${BRAND.displayName} Native`
+            ? 'Night TV 智能导演'
+            : 'Night TV Native'
           : ctx.discoveredAgents.find((a) => a.id === next.agentId)?.label || next.agentId;
 
       if (ctx.activeProjectId && ctx.activeCanvasId) {
@@ -992,7 +999,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
               : 'Loading models…'
             : signIn
               ? ctx.isZh
-                ? '请先登录 OpenDesign 账号。'
+                ? '请先登录 Night TV 账号。'
                 : 'Sign in to OpenDesign first.'
               : ctx.needsSelection
                 ? ctx.isZh
@@ -1338,7 +1345,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
     <aside
       className={panelClass}
       inert={agentDock === 'closed'}
-      aria-label={`${BRAND.displayName} Agent`}
+      aria-label="Night TV Agent"
       data-testid="agent-panel"
       data-dragging={draggingFiles || undefined}
       onDragEnter={(e) => {
@@ -1406,9 +1413,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
             </span>
             <span className="otv-session-scope-pill">{sessionScopeLabel}</span>
             {unreadCount > 0 && !isRunning && !hasPendingApproval && (
-              <span className="otv-unread-badge" title={t.agentStatus.unread(unreadCount)}>
-                {t.agentStatus.unread(unreadCount)}
-              </span>
+              <span className="otv-unread-badge">{unreadCount}</span>
             )}
             <RiArrowDownSLine size={12} className="otv-session-trigger-chevron" aria-hidden="true" />
           </Button>
@@ -1887,7 +1892,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
 
         {/* Quick command popover */}
         {slashOpen && (
-          <div className="otv-mention-popover otv-slash-popover otv-agent-commands">
+          <div className="otv-mention-popover otv-slash-popover">
             {slashCommands.map((cmd) => (
               <Button
                 variant="plain"
@@ -1965,7 +1970,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
                   data-active={currentPermissionMode === 'on-request' || undefined}
                   onClick={() => void handleUpdatePermissionMode('on-request')}
                 >
-                  {t.agentStatus.step}
+                  {isZh ? '逐步确认' : 'Step-by-step'}
                 </Button>
                 <Button
                   variant="plain"
@@ -1975,7 +1980,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
                   data-active={currentPermissionMode === 'auto' || undefined}
                   onClick={() => void handleUpdatePermissionMode('auto')}
                 >
-                  {t.agentStatus.auto}
+                  {isZh ? '自动放行' : 'Auto-approve'}
                 </Button>
               </div>
               <p className="otv-composer-settings-hint">
@@ -2108,16 +2113,18 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
           </PopoverContent>
 
         {/* Active context chips: mode indicators, selected nodes, mentions */}
+        {(mentions.length > 0 || selectedNodes.length > 0 || hasNonDefaultSettings) && (
           <div className="otv-agent-chips-row">
-            <PopoverTrigger
-              render={<Button variant="plain" type="button" />}
-              data-permission-mode={currentPermissionMode}
-              className={`otv-mode-status-chip${currentPermissionMode === 'on-request' ? ' is-confirm' : ''}`}
-              title={t.agentStatus.change}
-            >
-              <RiShieldCheckLine size={11} />
-              <span>{currentPermissionMode === 'on-request' ? t.agentStatus.step : t.agentStatus.auto}</span>
-            </PopoverTrigger>
+            {currentPermissionMode === 'on-request' && (
+              <PopoverTrigger
+                render={<Button variant="plain" type="button" />}
+                className="otv-mode-status-chip is-confirm"
+                title={isZh ? '点击切换确认策略' : 'Click to adjust approval mode'}
+              >
+                <RiShieldCheckLine size={11} />
+                <span>{isZh ? '逐步确认' : 'Step confirm'}</span>
+              </PopoverTrigger>
+            )}
             {currentMode !== 'auto' && (
               <PopoverTrigger
                 render={<Button variant="plain" type="button" />}
@@ -2226,6 +2233,7 @@ export const AgentPanel: React.FC<{ dock: 'sidebar' | 'floating' }> = ({ dock })
               </span>
             ))}
           </div>
+        )}
 
         <div
           className="otv-agent-composer-box"

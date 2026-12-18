@@ -4,11 +4,10 @@ import 'open-design-ui/fonts.css';
 import 'open-design-ui/styles.css';
 import './styles/tokens.css';
 import './styles/global.css';
-import './styles/toast.css';
-import './components/chrome/login-notice.css';
 import './components/billing/billing.css';
+import './styles/nightbar-vi.css';
 import { App } from './App';
-import { ConnectionStatus, useServiceOffline } from './components/chrome/ConnectionStatus';
+import { getHost } from './host';
 import { initializeStore, useAppStore } from './store/useAppStore';
 import { localPreferences } from './store/preferences';
 import { installVitePreloadErrorHandler } from './utils/lazyWithRetry';
@@ -18,11 +17,13 @@ installVitePreloadErrorHandler();
 installGlobalClientDiagnostics();
 initializeStore(localPreferences());
 window.addEventListener('opentv:service-offline', () => {
-  useServiceOffline.setState(true);
+  const { locale, pushToast } = useAppStore.getState();
+  const shortcut = getHost().platform === 'darwin' ? '⌘R' : 'Ctrl+R';
+  pushToast(locale === 'zh-CN'
+    ? `本地服务已离线，按 ${shortcut} 重试`
+    : `Local service offline. Press ${shortcut} to retry.`, 'error');
 });
 window.addEventListener('opentv:service-recovered', () => {
-  useServiceOffline.setState(false);
-  void useAppStore.getState().refreshMcpConfig('recovered');
   const { locale, pushToast } = useAppStore.getState();
   pushToast(locale === 'zh-CN' ? '本地服务已恢复' : 'Local service restored');
 });
@@ -30,6 +31,5 @@ window.addEventListener('opentv:service-recovered', () => {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
-    <ConnectionStatus />
   </StrictMode>,
 );

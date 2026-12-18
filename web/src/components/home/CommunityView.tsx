@@ -1,4 +1,3 @@
-import { BRAND } from '@shared/brand';
 import { useEffect, useRef, useState } from 'react';
 import RiDeleteBinLine from 'open-design-ui/icons/delete-bin-line';
 import RiPlayLine from 'open-design-ui/icons/play-line';
@@ -17,6 +16,7 @@ import { useAppStore } from '../../store/useAppStore';
 import { useI18n } from '../../store/useI18n';
 import { markCanvasPendingTemplateLayout } from '../canvas/useTemplateAutoLayout';
 import { FeaturedTemplateWall } from './FeaturedTemplateWall';
+import { isStudioAuthenticated } from '../../utils/studioAuth';
 import academy1 from '../../assets/coming-soon/academy-1.webp';
 import academy2 from '../../assets/coming-soon/academy-2.webp';
 import academy3 from '../../assets/coming-soon/academy-3.webp';
@@ -337,6 +337,11 @@ export function CommunityView({ mode }: { mode: 'academy' | 'featured' | 'challe
 
   const handleRemixServerTemplate = async (tpl: WorkflowTemplate) => {
     if (busy) return;
+    // Night TV: visitors preview the canvas read-only, no login needed.
+    if (!(await isStudioAuthenticated())) {
+      void navigate(`/preview/${encodeURIComponent(tpl.id)}`);
+      return;
+    }
     setOpeningId(tpl.id);
     try {
       const created = await createProjectFromTemplate(tpl.id, tpl.name);
@@ -414,8 +419,8 @@ export function CommunityView({ mode }: { mode: 'academy' | 'featured' | 'challe
         >
           <p className="otv-muted" style={{ margin: 0, maxWidth: 680 }}>
             {locale === 'zh-CN'
-              ? `使用 ${BRAND.displayName} + MiniMax H3 ($0.015/s) / HappyWan ($0.045/s) 制作 30 秒以上完整短剧或漫剧，单集成本控制在 $0.5 以内即可参赛。`
-              : `Produce a 30s+ short drama or motion comic under $0.50 per episode using ${BRAND.displayName} and 1/10-cost video models.`}
+              ? '使用 Night TV + MiniMax H3 ($0.015/s) / HappyWan ($0.045/s) 制作 30 秒以上完整短剧或漫剧，单集成本控制在 $0.5 以内即可参赛。'
+              : 'Produce a 30s+ short drama or motion comic under $0.50 per episode using Night TV and 1/10-cost video models.'}
           </p>
         </div>
 

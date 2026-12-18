@@ -5,6 +5,7 @@ import RiAwardLine from 'open-design-ui/icons/award-line';
 import RiBookOpenLine from 'open-design-ui/icons/book-open-line';
 import RiChat3Line from 'open-design-ui/icons/chat-3-line';
 import RiCloudLine from 'open-design-ui/icons/cloud-line';
+import RiCoinsLine from 'open-design-ui/icons/coins-line';
 import RiEditBoxLine from 'open-design-ui/icons/edit-box-line';
 import RiKeyboardBoxLine from 'open-design-ui/icons/keyboard-box-line';
 import RiLoginBoxLine from 'open-design-ui/icons/login-box-line';
@@ -21,7 +22,6 @@ import RiStackLine from 'open-design-ui/icons/stack-line';
 import RiTranslate2 from 'open-design-ui/icons/translate-2';
 import RiVipDiamondLine from 'open-design-ui/icons/vip-diamond-line';
 import RiFilmLine from 'open-design-ui/icons/film-line';
-import RiGitBranchLine from 'open-design-ui/icons/git-branch-line';
 import { Avatar } from 'open-design-ui/avatar';
 import { Button } from 'open-design-ui/button';
 import { DarkMode } from 'open-design-ui/dark-mode';
@@ -37,12 +37,9 @@ import { useI18n } from '../../store/useI18n';
 import { trackUiClick } from '../../tracking/tracert';
 import { canOpenPricingPage, useDisplayedWallet } from '../billing/Billing';
 import { isHostChromeMode } from '../../utils/hostChrome';
-import { formatUsd, formatWorkspaceScope } from '../../utils/accountBilling';
-import { CommunityChat } from '../common/CommunityChat';
+import { formatWorkspaceScope } from '../../utils/accountBilling';
 import { LazyBoundary } from '../common/RouteBoundary';
-import { LazyStyle } from '../common/LazyStyle';
-import homeToastCss from '@/components/home/homeToastStyles';
-import homeMotionCss from '@/components/home/homeMotionStyles';
+import './home-motion.css';
 
 function sidebarPlanLabel(plan: string | undefined, isZh: boolean) {
   const tier = plan?.trim();
@@ -63,20 +60,16 @@ function SidebarUsage({ balance }: { balance?: number }) {
     maximumFractionDigits: 4,
   });
   const value = amount ?? (syncFailed ? t.workspace.syncFailed : null);
-  const label = standalone ? t.app.cloudBalanceLabel : t.app.sidebarBalance;
-  const [firstWord, ...rest] = label.split(' ');
+  const description = value ? `${t.app.cloudBalance} ${value}` : t.app.usageDetails;
 
   return (
     <span
       className="otv-sidebar-usage"
       data-testid="account-usage"
+      title={description}
+      data-long-amount={(amount && amount.length > 6) || undefined}
     >
-      {value ? <>
-        <span data-overflow-tooltip={`${label} ${value}`}>
-          {firstWord}{rest.length > 0 && <> <span>{rest.join(' ')}</span></>}{' '}
-        </span>
-        {value}
-      </> : t.app.usageDetails}
+      {value ? <><span>{t.app.sidebarBalance} </span>{value}</> : t.app.usageDetails}
     </span>
   );
 }
@@ -125,7 +118,6 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
   const mainNav: Array<{ id: HomeTab; label: string; icon: typeof RiEditBoxLine }> = [
     { id: 'home', label: t.app.home, icon: RiEditBoxLine },
     { id: 'remake', label: t.app.adaptDrama, icon: RiFilmLine },
-    { id: 'interactive', label: t.app.interactiveFilm, icon: RiGitBranchLine },
     { id: 'projects', label: t.app.projects, icon: RiKanbanView },
     { id: 'assets', label: t.app.assets, icon: RiMultiImageLine },
     { id: 'mcp', label: t.app.mcp, icon: RiPlugLine },
@@ -149,7 +141,7 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
     ? (accountStatus.displayName || accountStatus.email || 'O').slice(0, 1).toUpperCase()
     : 'L';
   const userLabel = accountStatus?.signedIn
-    ? accountStatus.displayName || accountStatus.email || 'OpenDesign'
+    ? accountStatus.displayName || accountStatus.email || 'Night TV'
     : standalone
       ? hasLocalByokKey
         ? t.app.byokMode
@@ -160,10 +152,13 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
 
   return (
     <div className="otv-home-shell" data-testid="home-shell">
-      {homeToastCss && <LazyStyle id="otv-home-toast" css={homeToastCss} />}
-      {homeMotionCss && <LazyStyle id="otv-home-motion" css={homeMotionCss} />}
       {!hostChrome && (
       <aside className="otv-home-sidebar">
+          <nav className="nb-lines" aria-label="NightBar 产品线">
+            <NavLink to={homeTabToPath('featured')} className={({ isActive }) => `nb-line-tab ${isActive ? 'nb-line-on' : ''}`}>Night TV</NavLink>
+            <NavLink to={homeTabToPath('office')} className={({ isActive }) => `nb-line-tab ${isActive ? 'nb-line-on' : ''}`}>办公工具</NavLink>
+            <NavLink to={homeTabToPath('fun')} className={({ isActive }) => `nb-line-tab ${isActive ? 'nb-line-on' : ''}`}>娱乐工具</NavLink>
+          </nav>
         <div className="otv-sidebar-scroll">
           {mainNav.map((item) => {
             const Icon = item.icon;
@@ -215,6 +210,22 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
         </div>
 
         <div className="otv-sidebar-footer" style={{ position: 'relative' }}>
+          <NavLink
+            to={homeTabToPath('usage')}
+            className={({ isActive }) => `otv-nav-item ${isActive ? 'active' : ''}`}
+            data-testid="nav-usage"
+            onMouseEnter={() => void preloadHomeTab('usage')}
+            onFocus={() => void preloadHomeTab('usage')}
+            onClick={() =>
+              trackUiClick('sidebar', 'nav_item', {
+                option_value: 'usage',
+                nav_target: 'usage',
+              })
+            }
+          >
+            <RiCoinsLine size={15} />
+            <span>{t.app.creditsCost}</span>
+          </NavLink>
           {(!standalone || pricing) && (showWallet ? (
             <NavLink
               to={homeTabToPath('pricing')}
@@ -251,9 +262,9 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
           {!accountStatus?.signedIn && (
             <Button
               type="button"
-              variant="primary"
+              variant="plain"
               size="md"
-              style={{ width: '100%', justifyContent: 'center', marginTop: 'var(--od-space-4)' }}
+              className="nb-login-btn"
               icon={<RiLoginBoxLine size={13} aria-hidden="true" />}
               disabled={!accountAction}
               title={accountAction ? undefined : t.app.hostSignInUnavailable}
@@ -295,7 +306,15 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                       </span>
                       {accountPlan && <span className="otv-sidebar-plan" title={accountPlan}>{accountPlan}</span>}
                     </span>
-                    <SidebarUsage balance={accountStatus?.signedIn ? accountStatus.billing?.balanceUsd : undefined} />
+                    <SidebarUsage
+                      balance={
+                        accountStatus?.signedIn
+                          ? showWallet && wallet
+                            ? wallet.balanceCents / 100
+                            : accountStatus.billing?.balanceUsd
+                          : undefined
+                      }
+                    />
                   </Button>
                 }
               />
@@ -315,18 +334,10 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                     <span className="otv-user-pref-title">
                       <RiCloudLine size={14} aria-hidden="true" />
                       {scope.isTeam
-                        ? <span className="otv-user-workspace" title={scope.displayName}>{isZh ? '团队' : 'Team'} · {scope.displayName}</span>
-                        : 'OpenDesign Cloud'}
+                        ? `${isZh ? '团队' : 'Team'} · ${scope.displayName}`
+                        : 'Night TV Cloud'}
                     </span>
                   </div>
-                  {showWallet && (
-                    <dl className="otv-user-balances">
-                      <dt>{t.app.cloudBalanceLabel}</dt>
-                      <dd data-testid="account-cloud-balance">{formatUsd(accountStatus.billing?.balanceUsd)}</dd>
-                      <dt>{t.app.apiBalanceLabel}</dt>
-                      <dd data-testid="account-api-balance">{wallet ? formatUsd(wallet.balanceCents / 100, 2) : '—'}</dd>
-                    </dl>
-                  )}
                   <Divider hairline="subtle" />
                 </>
               )}
@@ -463,7 +474,6 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                 <Button
                   type="button"
                   variant="plain"
-                  data-testid="sidebar-menu-signin-btn"
                   className="otv-nav-item"
                   onClick={() => {
                     setShowUserMenu(false);
@@ -486,13 +496,8 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
         style={hostChrome ? { padding: 'var(--od-space-16) var(--od-space-20)' } : undefined}
       >
         <div className="otv-home-container">
-          {hostChrome && matchedTab === 'home' && (
-            <div style={{ alignSelf: 'flex-end' }}>
-              <CommunityChat header />
-            </div>
-          )}
           {hostChrome && (matchedTab === 'academy' || matchedTab === 'featured' || matchedTab === 'challenge') && (
-            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 'var(--od-space-6)', marginBottom: 'var(--od-space-14)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--od-space-6)', marginBottom: 'var(--od-space-14)' }}>
               {communityNav.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -517,9 +522,6 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                   </Button>
                 );
               })}
-              <div style={{ marginInlineStart: 'auto' }}>
-                <CommunityChat header />
-              </div>
             </div>
           )}
           <LazyBoundary

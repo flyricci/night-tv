@@ -1,5 +1,3 @@
-import { BRAND } from '@shared/brand';
-import { visibleInterval } from '@/utils/visibleInterval';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { actionBlockMessage, generationLabel, mayUseCredits } from '@shared/agent-action';
 import { getTranslations } from '@/i18n';
@@ -40,7 +38,10 @@ import RiTimeLine from 'open-design-ui/icons/time-line';
 import RiToolsLine from 'open-design-ui/icons/tools-line';
 import RiUserLine from 'open-design-ui/icons/user-line';
 import { buildAssetUrl } from '@shared/asset-urls';
-import { ComposerAttachmentTray, FileKindIcon } from '@/components/common/ComposerAttachmentTray';
+import {
+  ComposerAttachmentTray,
+  FileKindIcon,
+} from '@/components/common/ComposerAttachmentTray';
 import type {
   AgentApproval,
   AgentFileOperation,
@@ -162,7 +163,9 @@ function useLiveElapsedMs(startedAt: number | undefined, active: boolean, interv
       return;
     }
     const tick = () => setElapsedMs(Math.max(0, Date.now() - startedAt));
-    return visibleInterval(tick, intervalMs);
+    tick();
+    const timer = window.setInterval(tick, intervalMs);
+    return () => window.clearInterval(timer);
   }, [active, startedAt, intervalMs]);
   return elapsedMs;
 }
@@ -413,7 +416,7 @@ function resolveLivePhaseMeta(
       }
       return { icon: 'spin', text: isZh ? `正在连接 ${rawLabel}…` : `Connecting to ${rawLabel}…` };
     }
-    const target = engineLabel || `${BRAND.displayName} Agent`;
+    const target = engineLabel || 'Night TV Agent';
     return { icon: 'spin', text: isZh ? `正在连接 ${target}…` : `Connecting to ${target}…` };
   }
   if (phase === 'waiting_approval' || hasPendingApproval) {

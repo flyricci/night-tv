@@ -9,7 +9,7 @@ let appRouter: ReturnType<typeof createAppRouter> | null = null;
 
 function getAppRouter() {
   if (!appRouter) {
-    appRouter = createAppRouter();
+    appRouter = createAppRouter('/studio');
   }
   return appRouter;
 }

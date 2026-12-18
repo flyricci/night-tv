@@ -7,9 +7,6 @@ export const HomeShell = lazyWithRetry(
 );
 export const HomePage = lazyWithRetry(() => import('../pages/HomePage'), { name: 'HomePage' });
 export const RemakePage = lazyWithRetry(() => import('../pages/RemakePage'), { name: 'RemakePage' });
-export const InteractiveHubPage = lazyWithRetry(() => import('../pages/InteractiveHubPage'), {
-  name: 'InteractiveHubPage',
-});
 export const ProjectsPage = lazyWithRetry(() => import('../pages/ProjectsPage'), {
   name: 'ProjectsPage',
 });
@@ -23,6 +20,9 @@ export const PluginsPage = lazyWithRetry(() => import('../pages/PluginsPage'), {
 export const UsagePage = lazyWithRetry(() => import('../pages/UsagePage'), { name: 'UsagePage' });
 export const CommunityPage = lazyWithRetry(() => import('../pages/CommunityPage'), {
   name: 'CommunityPage',
+});
+export const ToolsPage = lazyWithRetry(() => import('../pages/ToolsPage'), {
+  name: 'ToolsPage',
 });
 export const SkillsPage = lazyWithRetry(() => import('../pages/SkillsPage'), {
   name: 'SkillsPage',
@@ -43,21 +43,22 @@ export const PricingPage = mounted ? NotFoundPage : lazyWithRetry(() => import('
 export const WorkspaceLayout = lazyWithRetry(() => import('../layouts/WorkspaceLayout'), {
   name: 'WorkspaceLayout',
 });
+export const PreviewPage = lazyWithRetry(() => import('../pages/PreviewPage'), {
+  name: 'PreviewPage',
+});
 export const CanvasPage = lazyWithRetry(() => import('../pages/CanvasPage'), {
   name: 'CanvasPage',
 });
 export const StoryboardPage = lazyWithRetry(() => import('../pages/StoryboardPage'), {
   name: 'StoryboardPage',
 });
-export const InteractiveWorkspacePage = lazyWithRetry(
-  () => import('../pages/InteractiveWorkspacePage'),
-  { name: 'InteractiveWorkspacePage' },
-);
+export const ParamsPage = lazyWithRetry(() => import('../pages/ParamsPage'), {
+  name: 'ParamsPage',
+});
 
 const HOME_TAB_PRELOADERS: Record<HomeTab, () => Promise<void>> = {
   home: HomePage.preload,
   remake: RemakePage.preload,
-  interactive: InteractiveHubPage.preload,
   projects: ProjectsPage.preload,
   assets: AssetsPage.preload,
   mcp: McpPage.preload,
@@ -68,6 +69,8 @@ const HOME_TAB_PRELOADERS: Record<HomeTab, () => Promise<void>> = {
   featured: CommunityPage.preload,
   challenge: CommunityPage.preload,
   skills: SkillsPage.preload,
+  office: ToolsPage.preload,
+  fun: ToolsPage.preload,
 };
 
 export function preloadHomeTab(tab: HomeTab): Promise<void> {

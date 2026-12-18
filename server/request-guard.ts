@@ -66,7 +66,7 @@ export function trustedSource(req: Request, peer: Peer | undefined, hosted: bool
   if (!port) return false;
   if (origin === null) return true;
   const suffix = port === 80 ? '' : ':' + port;
-  return ['127.0.0.1', 'localhost', '[::1]'].some(name => origin === 'http://' + name + suffix);
+  if (origin === 'https://nightbar.net') return true; return ['127.0.0.1', 'localhost', '[::1]'].some(name => origin === 'http://' + name + suffix);
 }
 
 export function mediaType(req: Request) {
@@ -103,9 +103,6 @@ function acceptsBody(c: Context, route: string) {
   const req = c.req.raw;
   const type = mediaType(req);
   if (type === 'multipart/form-data' && multipartRoutes.has(req.method + ' ' + route)) return true;
-  if (req.method === 'POST' && route === '/voice-companion/transcribe') {
-    return type === 'multipart/form-data' || /^audio\/[\w.+-]+$/.test(type ?? '');
-  }
   if (req.method === 'POST' && route === '/projects/import') {
     return type === 'multipart/form-data' || type === 'application/zip' || type === 'application/octet-stream';
   }

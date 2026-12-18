@@ -4,7 +4,6 @@ import type { ProjectAdaptationMeta } from '../../../shared/types.ts';
 export type HomeTab =
   | 'home'
   | 'remake'
-  | 'interactive'
   | 'projects'
   | 'assets'
   | 'mcp'
@@ -14,14 +13,15 @@ export type HomeTab =
   | 'academy'
   | 'featured'
   | 'challenge'
-  | 'skills';
+  | 'skills'
+  | 'office'
+  | 'fun';
 
-export type ViewMode = 'canvas' | 'storyboard' | 'interactive';
+export type ViewMode = 'canvas' | 'storyboard' | 'params';
 
 export const HOME_TAB_PATHS: Record<HomeTab, string> = {
   home: '/',
   remake: '/remake',
-  interactive: '/interactive',
   projects: '/projects',
   assets: '/assets',
   mcp: '/mcp-hub',
@@ -32,6 +32,8 @@ export const HOME_TAB_PATHS: Record<HomeTab, string> = {
   featured: '/featured',
   challenge: '/challenge',
   skills: '/skills',
+  office: '/tools/office',
+  fun: '/tools/fun',
 };
 
 const PATH_TO_HOME_TAB: Record<string, HomeTab> = Object.fromEntries(
@@ -138,7 +140,7 @@ export function parseWorkspacePath(pathname: string): ParsedWorkspaceRoute | nul
   }
 
   const modeSegment = parts[2];
-  if (modeSegment !== 'canvas' && modeSegment !== 'storyboard' && modeSegment !== 'interactive') {
+  if (modeSegment !== 'canvas' && modeSegment !== 'storyboard' && modeSegment !== 'params') {
     return null;
   }
 

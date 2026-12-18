@@ -22,7 +22,7 @@ import workspacePanelsCss from '../components/canvas/workspace-panels.css?inline
 import { LeftToolRail } from '../components/drawers/LeftToolRail';
 import { buildWorkspacePath, parseWorkspacePath } from '../router/paths';
 import { trackUiClick } from '../tracking/tracert';
-import { isCanvasDraftChecking, useAppStore } from '../store/useAppStore';
+import { useAppStore } from '../store/useAppStore';
 import { formatUserError } from '../utils/errorDisplay';
 import { PortalContainer } from '../productRoot';
 import { isHostChromeMode } from '../utils/hostChrome';
@@ -90,7 +90,6 @@ export function WorkspaceLayout() {
   const navigate = useNavigate();
 
   const locale = useAppStore((s) => s.locale);
-  const checkingDraft = useAppStore(isCanvasDraftChecking);
   const activeProjectId = useAppStore((s) => s.activeProjectId);
   const activeCanvasId = useAppStore((s) => s.activeCanvasId);
   const activeDrawer = useAppStore((s) => s.activeDrawer);
@@ -357,7 +356,7 @@ export function WorkspaceLayout() {
       ) {
         setErrorState((prev) => (prev?.projectId === projectId ? null : prev));
         if (!canvasId && state.activeCanvasId) {
-          void navigate(`${buildWorkspacePath(projectId, viewMode, state.activeCanvasId)}${location.search}`, {
+          void navigate(buildWorkspacePath(projectId, viewMode, state.activeCanvasId), {
             replace: true,
           });
         }
@@ -383,7 +382,7 @@ export function WorkspaceLayout() {
         if (projRes.ok) {
           setErrorState((prev) => (prev?.projectId === projectId ? null : prev));
           if (projRes.canvasId) {
-            void navigate(`${buildWorkspacePath(projectId, viewMode, projRes.canvasId)}${location.search}`, {
+            void navigate(buildWorkspacePath(projectId, viewMode, projRes.canvasId), {
               replace: true,
             });
           }
@@ -412,7 +411,7 @@ export function WorkspaceLayout() {
       setErrorState((prev) => (prev?.projectId === projectId ? null : prev));
 
       if (res.canvasId && res.canvasId !== canvasId) {
-        void navigate(`${buildWorkspacePath(projectId, viewMode, res.canvasId)}${location.search}`, {
+        void navigate(buildWorkspacePath(projectId, viewMode, res.canvasId), {
           replace: true,
         });
       }
@@ -423,7 +422,7 @@ export function WorkspaceLayout() {
     return () => {
       cancelled = true;
     };
-  }, [projectId, canvasId, viewMode, location.search, openProject, openCanvas, syncWorkspaceView, navigate]);
+  }, [projectId, canvasId, viewMode, openProject, openCanvas, syncWorkspaceView, navigate]);
 
   // Valid index route `/projects/:projectId` redirects immediately via child <Outlet />
   if (parsed && parsed.viewMode === null) {
@@ -506,10 +505,36 @@ export function WorkspaceLayout() {
   return (
     <>
       <LazyStyle id="workspace-panels" css={workspacePanelsCss} />
-      {viewMode !== 'interactive' && <CanvasSubBar hostChrome={hostChrome} inert={checkingDraft} />}
+      <CanvasSubBar hostChrome={hostChrome} />
+      {projectId?.startsWith('preview-') && (
+        <div
+          data-testid="preview-banner"
+          style={{
+            display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12,
+            flexWrap: 'wrap', padding: '7px 14px', fontSize: 13,
+            background: 'rgba(250,144,176,0.12)', color: '#f5f2f0',
+            borderBottom: '1px solid rgba(250,144,176,0.35)',
+          }}
+        >
+          <span>{isZh ? '演示模式 · 可自由查看画布节点，登录后可生成' : 'Preview mode · Explore the canvas, log in to generate'}</span>
+          <button
+            type="button"
+            onClick={() => {
+              const next = encodeURIComponent(window.location.pathname + window.location.search);
+              window.location.assign(`/studio/login?next=${next}`);
+            }}
+            style={{
+              border: '1px solid rgba(250,144,176,0.6)', background: 'transparent',
+              color: '#fa90b0', borderRadius: 999, padding: '2px 14px',
+              fontSize: 13, cursor: 'pointer',
+            }}
+          >
+            {isZh ? '登录生成' : 'Log in'}
+          </button>
+        </div>
+      )}
       <div
         ref={workspaceRef}
-        inert={checkingDraft}
         className="otv-workspace"
         style={workspaceStyle}
         data-agent-open={!hostChrome && agentDock !== 'closed' ? 'true' : 'false'}
@@ -517,10 +542,10 @@ export function WorkspaceLayout() {
         data-drawer-pinned={drawerPinned ? 'true' : 'false'}
         data-resizing={isResizing ? 'true' : undefined}
       >
-        {viewMode !== 'storyboard' && viewMode !== 'interactive' && <LeftToolRail />}
+        {viewMode !== 'storyboard' && viewMode !== 'params' && <LeftToolRail />}
         <div className="otv-canvas-stage" data-agent-launcher={showAgentLauncher || undefined}>
           <LazyBoundary
-            variant={viewMode === 'storyboard' || viewMode === 'interactive' ? 'storyboard' : 'canvas'}
+            variant={viewMode === 'storyboard' ? 'storyboard' : 'canvas'}
             resetKey={`${projectId ?? ''}:${canvasId ?? ''}:${viewMode ?? ''}`}
             onGoHome={() => void navigate('/')}
           >

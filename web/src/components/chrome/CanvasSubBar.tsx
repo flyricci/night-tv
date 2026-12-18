@@ -1,9 +1,6 @@
-import { ExportJobActions, exportStage } from '../common/ExportJobActions';
-import { getInteractiveStudioCopy } from '@/i18n/interactive-studio';
-import { BRAND } from '@shared/brand';
 import { mediaLimitMessage } from '@shared/media-limit';
 import type { WorkflowJob } from '@shared/types';
-import { formatQueuedReason, pendingOrderNotice, queueCopy, videoOrders } from '../../i18n/video-orders';
+import { formatQueuedReason, queueCopy, videoOrders } from '../../i18n/video-orders';
 import { classifyNodeError } from '../../utils/monetization';
 import { displayNodeLabel } from '../../utils/nodeVisuals';
 import { PortalContainer } from '../../productRoot';
@@ -25,12 +22,18 @@ import RiStopFill from 'open-design-ui/icons/stop-fill';
 import { Badge } from 'open-design-ui/badge';
 import { Button } from 'open-design-ui/button';
 import { cn } from 'open-design-ui/cn';
-import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from 'open-design-ui/dropdown';
+import {
+  Dropdown,
+  DropdownContent,
+  DropdownItem,
+  DropdownSeparator,
+  DropdownTrigger,
+} from 'open-design-ui/dropdown';
 import { IconButton } from 'open-design-ui/icon-button';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from 'open-design-ui/popover';
 import { useLocation, useNavigate } from 'react-router';
 import { buildWorkspacePath, parseWorkspacePath } from '../../router/paths';
-import { canOpenExport, confirmCanvasLeave, useAppStore, useCanvasSaveStatus } from '../../store/useAppStore';
+import { confirmCanvasLeave, useAppStore, useCanvasSaveStatus } from '../../store/useAppStore';
 import { useI18n } from '../../store/useI18n';
 import { trackUiClick } from '../../tracking/tracert';
 import { useElementViewed } from '../../tracking/useElementViewed';
@@ -63,11 +66,7 @@ const SUBBAR_BP = {
   ULTRA_NARROW: 460,
 } as const;
 
-const jobBadge: Partial<Record<WorkflowJob['status'], string>> = {
-  running: 'otv-badge-cyan', completed: 'otv-badge-success', error: 'otv-badge-danger',
-};
-
-export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome?: boolean; inert?: boolean }) {
+export function CanvasSubBar({ hostChrome = false }: { hostChrome?: boolean }) {
   const t = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
@@ -77,14 +76,13 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
   const activeProjectId = project?.id;
   const createProject = useAppStore((s) => s.createProject);
   const activeCanvasId = useAppStore((s) => s.activeCanvasId);
-  const exportEnabled = useAppStore(canOpenExport);
   const loadedCanvases = useAppStore((s) => s.canvases);
   const viewMode = useAppStore((s) => s.viewMode);
   const saveStatus = useCanvasSaveStatus();
   const flushCanvasSaves = useAppStore(s => s.canvasSaves.flushAll);
   const projectSync = useAppStore((s) => s.syncState);
   const syncState = saveStatus === 'synced' ? projectSync : saveStatus;
-  const { chrome: copy, isZh } = getInteractiveStudioCopy(locale);
+  const saveFailed = locale === 'zh-CN' ? '保存失败' : 'Save failed';
   const allJobs = useAppStore((s) => s.jobs);
   const agentTasks = useAppStore((s) => s.agentTasks);
   const openAgentTask = useAppStore((s) => s.openAgentTask);
@@ -157,7 +155,12 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
   // otherwise keep saying "waiting" after the video was recovered.
   const jobs = allJobs.filter(job => job.projectId === project.id && job.status !== 'waiting');
   const currentViewMode = parseWorkspacePath(location.pathname)?.viewMode ?? viewMode;
-  const suffix = currentViewMode === 'interactive' ? location.search : '';
+  // Night TV: parameter mode fits few-shot/fixed-structure templates only.
+  const activeCanvasDoc = activeProjectId && activeCanvasId
+    ? loadedCanvases[`${activeProjectId}:${activeCanvasId}`]
+    : undefined;
+  const shotCount = activeCanvasDoc?.nodes.filter((n) => n.type === 'video').length ?? 0;
+  const paramsFits = shotCount <= 6;
   const canvasNameCounts = new Map<string, number>();
   for (const c of canvases) {
     canvasNameCounts.set(c.name, (canvasNameCounts.get(c.name) ?? 0) + 1);
@@ -177,7 +180,9 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
     setDeleteError(null);
     const target = pendingDelete;
     try {
-      const result = await deleteCanvas(target.projectId, target.canvasId, { silentError: true });
+      const result = await deleteCanvas(target.projectId, target.canvasId, {
+        silentError: true,
+      });
       if (result.cancelled) {
         setPendingDelete(null);
         return;
@@ -194,8 +199,9 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
       setPendingDelete(null);
       setDeleteError(null);
       if (target.canvasId === activeCanvasId && result.activeCanvasId) {
-        const path = buildWorkspacePath(target.projectId, currentViewMode, result.activeCanvasId);
-        void navigate(path + suffix, { replace: true });
+        void navigate(buildWorkspacePath(target.projectId, currentViewMode, result.activeCanvasId), {
+          replace: true,
+        });
       }
     } finally {
       deletingRef.current = false;
@@ -216,7 +222,7 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
     && !activeJobs.some(job => job.id === (o.jobId ?? o.id))) ?? [];
   const totalRunningCount = activeJobCount + activeAgentTasks.length;
 
-  const exportHint = t.workspace.addNodeBeforeExport;
+  const isZh = locale === 'zh-CN';
   const qCopy = queueCopy[locale];
   const localizeJobKind = (kind: WorkflowJob['kind']): string => qCopy.jobKind[kind] ?? kind;
   const getJobTitle = (j: WorkflowJob): string => {
@@ -234,7 +240,6 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
       case 'queued':
         return qCopy.queued;
       case 'running': {
-        if (j.kind === 'stitch' || j.kind === 'export') return exportStage(j, t.exportTask);
         const pct = typeof j.progress === 'number' && Number.isFinite(j.progress) && j.progress > 0
           ? Math.round(j.progress)
           : 0;
@@ -250,8 +255,21 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
         return qCopy.failed;
     }
   };
+  const jobStatusBadgeClass = (status: WorkflowJob['status']): string => {
+    switch (status) {
+      case 'running':
+        return 'otv-badge otv-badge-cyan';
+      case 'completed':
+        return 'otv-badge otv-badge-success';
+      case 'error':
+        return 'otv-badge otv-badge-danger';
+      case 'queued':
+      case 'cancelled':
+      default:
+        return 'otv-badge';
+    }
+  };
   const formatJobMessage = (j: WorkflowJob): string | undefined => {
-    if ((j.kind === 'stitch' || j.kind === 'export') && j.status !== 'error') return;
     if (j.status === 'queued') return formatQueuedReason(j, isZh);
     if (j.videoDispatch?.status === 'stopped') {
       return videoCopy.stoppedDuringSubmit(j.videoDispatch.workspaceId || videoCopy.original);
@@ -304,7 +322,7 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
   return (
     <div
       ref={setRow2El}
-      className="otv-row2" inert={inert}
+      className="otv-row2"
       data-testid="canvas-sub-bar"
       data-host-chrome={hostChrome ? 'true' : undefined}
       data-popover-open={anyPopoverOpen ? 'true' : undefined}
@@ -313,13 +331,16 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
       <LazyStyle id="canvas-subbar" css={canvasSubbarCss} />
       <div className="otv-row2-left">
         {!hostChrome && (
-        <div
+        <button
+          type="button"
           className="otv-brand-emblem"
-          title={`${BRAND.displayName} Studio`}
-          style={{ padding: 0, border: 'none', background: 'transparent', color: 'var(--otv-text-1)' }}
+          title="返回 nightbar.net 首页"
+          aria-label="返回 nightbar.net 首页"
+          onClick={async () => { if (await confirmCanvasLeave()) window.location.assign('/'); }}
+          style={{ padding: 0, border: 'none', background: 'transparent', color: 'var(--otv-text-1)', cursor: 'pointer' }}
         >
-          <OpenTvMark size={24} decorative={false} title={BRAND.displayName} style={{ display: 'block' }} />
-        </div>
+          <OpenTvMark size={24} decorative={false} title="Night TV" style={{ display: 'block' }} />
+        </button>
         )}
 
         {hostChrome && (
@@ -330,7 +351,7 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
               style={{ maxWidth: 180 }}
               menuStyle={{ maxWidth: 260 }}
               value={project.id}
-              ariaLabel={copy.switchProject}
+              ariaLabel={locale === 'zh-CN' ? '切换项目' : 'Switch project'}
               onValueChange={(nextId) => {
                 trackUiClick('project_tab_bar', 'switch_project_tab', {
                   work_id: nextId,
@@ -344,18 +365,20 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
               type="button"
               variant="ghost"
               size="xs"
-              title={copy.newProject}
-              aria-label={copy.newProject}
+              title={locale === 'zh-CN' ? '新建项目' : 'New project'}
+              aria-label={locale === 'zh-CN' ? '新建项目' : 'New project'}
               icon={<RiAddLine size={13} aria-hidden="true" />}
               onClick={async () => {
                 if (!await confirmCanvasLeave()) return;
                 trackUiClick('project_create', 'create_blank', { trigger: 'host_subbar' });
                 const created = await createProject({
-                  name: copy.projectName(projects.length + 1),
+                  name: locale === 'zh-CN' ? `短剧画布 ${projects.length + 1}` : `Drama Canvas ${projects.length + 1}`,
                   kind: 'short-drama',
                   aspectRatio: '9:16',
                 });
-                if (created) void navigate(buildWorkspacePath(created.id, viewMode, created.activeCanvasId));
+                if (created) {
+                  void navigate(buildWorkspacePath(created.id, viewMode, created.activeCanvasId));
+                }
               }}
             />
           </div>
@@ -385,7 +408,7 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
             setCreatingCanvas(true);
             try {
               const created = await createCanvas(project.id);
-              if (created) void navigate(buildWorkspacePath(project.id, viewMode, created.id) + suffix);
+              if (created) void navigate(buildWorkspacePath(project.id, viewMode, created.id));
             } finally {
               setCreatingCanvas(false);
             }
@@ -408,8 +431,8 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
                 variant="plain"
                 size="xs"
                 className="otv-canvas-action"
-                aria-label={copy.switchCanvas}
-                data-icon-tooltip={copy.canvasCount(canvases.length)}
+                aria-label={isZh ? '切换画布' : 'Switch canvas'}
+                data-icon-tooltip={isZh ? `全部画布 (${canvases.length})` : `All canvases (${canvases.length})`}
                 data-canvas-count={canvases.length}
                 icon={<RiListUnordered size={16} aria-hidden="true" />}
                 data-testid="canvas-switcher-btn"
@@ -426,7 +449,7 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
             data-testid="canvas-switcher-popover"
           >
             <PopoverTitle className="otv-canvas-switcher-title">
-              {copy.allCanvases}
+              {isZh ? '全部画布' : 'All canvases'}
             </PopoverTitle>
             {canvases.map((c, idx) => {
               const isActive = c.id === activeCanvasId;
@@ -456,7 +479,7 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
                           trigger: 'switcher_menu',
                         });
                       }
-                      void navigate(buildWorkspacePath(project.id, viewMode, c.id) + suffix);
+                      void navigate(buildWorkspacePath(project.id, viewMode, c.id));
                     }}
                   >
                     <span className="otv-canvas-switcher-name-group">
@@ -472,8 +495,8 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
                     type="button"
                     variant="ghost"
                     size="xs"
-                    title={copy.renameCanvas}
-                    aria-label={copy.renameLabel(positionIndex, c.name)}
+                    title={locale === 'zh-CN' ? '重命名画布' : 'Rename canvas'}
+                    aria-label={locale === 'zh-CN' ? `重命名画布 ${positionIndex} · ${c.name}` : `Rename canvas ${positionIndex} · ${c.name}`}
                     data-testid={`rename-canvas-btn-${c.id}`}
                     icon={<RiPencilLine size={13} aria-hidden="true" />}
                     onClick={() => {
@@ -513,6 +536,29 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
       </div>
 
       <div className="otv-row2-right">
+        <span className="nbp-toggle" data-testid="params-canvas-toggle" role="tablist" aria-label={locale === 'zh-CN' ? '参数 / 画布' : 'Params / Canvas'}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={currentViewMode === 'params'}
+            className={currentViewMode === 'params' ? 'nbp-on' : undefined}
+            disabled={!paramsFits && currentViewMode !== 'params'}
+            title={!paramsFits ? (locale === 'zh-CN' ? `镜头较多（${shotCount} 个），建议画布模式` : 'Many shots — canvas mode recommended') : undefined}
+            style={!paramsFits && currentViewMode !== 'params' ? { opacity: 0.45, cursor: 'not-allowed' } : undefined}
+            onClick={() => { if (paramsFits) void navigate(buildWorkspacePath(project.id, 'params', activeCanvasId)); }}
+          >
+            {locale === 'zh-CN' ? '参数' : 'Params'}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={currentViewMode !== 'params'}
+            className={currentViewMode !== 'params' ? 'nbp-on' : undefined}
+            onClick={() => void navigate(buildWorkspacePath(project.id, 'canvas', activeCanvasId))}
+          >
+            {locale === 'zh-CN' ? '画布' : 'Canvas'}
+          </button>
+        </span>
         <IconButton
           type="button"
           variant="ghost"
@@ -556,7 +602,7 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
               void flushCanvasSaves();
             }}
           >
-            {copy.saveFailed} · {copy.retry}
+            {saveFailed} · {locale === 'zh-CN' ? '重试' : 'Retry'}
           </Button>
         ) : (
           <span
@@ -635,15 +681,15 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
             {agentTasks.length > 0 && (
               <>
                 <PopoverTitle style={{ fontSize: 'var(--od-text-sm)' }}>
-                  {copy.agentTasks}
+                  {locale === 'zh-CN' ? 'Agent 任务' : 'Agent Tasks'}
                 </PopoverTitle>
                 {agentTasks.slice(0, 5).map((task) => (
                   <div
                     key={`${task.projectId}:${task.id}`}
-                    className="otv-queue-row"
                     style={{
                       padding: 'var(--od-space-8) var(--od-space-10)',
                       borderRadius: 'var(--otv-radius-sm)',
+                      background: 'var(--otv-surface-2)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
@@ -691,8 +737,8 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
                         variant="ghost"
                         size="sm"
                         onClick={() => void stopAgentSession(task.projectId, task.id)}
-                        title={copy.stopTask}
-                        aria-label={copy.stopTask}
+                        title={locale === 'zh-CN' ? '停止 Agent 任务' : 'Stop Agent task'}
+                        aria-label={locale === 'zh-CN' ? '停止 Agent 任务' : 'Stop Agent task'}
                         icon={<RiStopFill size={14} aria-hidden="true" />}
                       />
                     )}
@@ -702,14 +748,14 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
             )}
 
             <PopoverTitle style={{ fontSize: 'var(--od-text-sm)' }}>
-              {copy.renderJobs}
+              {locale === 'zh-CN' ? '生成与渲染队列' : 'Render Jobs'}
             </PopoverTitle>
             {recoverable.map(order => (
               <div key={order.id} style={{ overflowWrap: 'anywhere', fontSize: 'var(--od-text-sm)' }}>
                 <div>{order.workspaceId || videoCopy.original} · {order.taskId}</div>
                 <div>
-                  {order.status === 'pending' ? pendingOrderNotice(videoCopy, order.waitTimedOut) : videoCopy.ready}
-                  {order.actualCostUsd !== undefined && ` · $${order.actualCostUsd}`}{order.supersededBy && ` · ${videoCopy.superseded}`}
+                  {order.status === 'pending' ? order.waitTimedOut ? videoCopy.timedOut : videoCopy.pending : videoCopy.ready}
+                  {order.actualCostUsd !== undefined && ` · $${order.actualCostUsd}`}
                 </div>
                 <Button
                   type="button"
@@ -742,10 +788,10 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
               return (
                 <div
                   key={wf.id}
-                  className="otv-queue-row"
                   style={{
                     padding: 'var(--od-space-8) var(--od-space-10)',
                     borderRadius: 'var(--otv-radius-sm)',
+                    background: 'var(--otv-surface-2)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
@@ -803,51 +849,50 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
                 return (
                   <div
                     key={j.id}
-                    className="otv-queue-row"
                     style={{
                       padding: 'var(--od-space-8) var(--od-space-10)',
                       borderRadius: 'var(--otv-radius-sm)',
+                      background: 'var(--otv-surface-2)',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 'var(--od-space-4)',
                     }}
                   >
-                    <div className="otv-queue-heading">
-                      <div className="otv-queue-identity">
-                        <span
-                          title={jobTitle}
-                          style={{
-                            fontWeight: 600,
-                            fontSize: 'var(--od-text-sm)',
-                            overflow: 'hidden',
-                            textOverflow: 'ellipsis',
-                            whiteSpace: 'nowrap',
-                            minWidth: 0,
-                          }}
-                        >
-                          {jobTitle}
-                        </span>
-                        <span className={('otv-badge ' + (jobBadge[j.status] ?? '')).trim()}>{formatJobStatus(j)}</span>
+                    <div className="otv-form-row" style={{ gap: 'var(--od-space-6)', minWidth: 0 }}>
+                      <span
+                        title={jobTitle}
+                        style={{
+                          fontWeight: 600,
+                          fontSize: 'var(--od-text-sm)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                          minWidth: 0,
+                        }}
+                      >
+                        {jobTitle}
+                      </span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--od-space-4)', flexShrink: 0 }}>
+                        <span className={jobStatusBadgeClass(j.status)}>{formatJobStatus(j)}</span>
+                        {j.cancellable !== false && (j.status === 'running' || isQueuedRow) && (
+                          <IconButton
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            onClick={() => {
+                              trackUiClick('canvas_run', 'cancel_job', {
+                                option_value: j.kind,
+                                ...(activeProjectId ? { work_id: activeProjectId } : {}),
+                              });
+                              void cancelJob(j.id);
+                            }}
+                            title={isQueuedRow ? qCopy.cancelQueue : t.workspace.cancelJob}
+                            aria-label={isQueuedRow ? qCopy.cancelQueue : t.workspace.cancelJob}
+                            icon={<RiStopFill size={14} aria-hidden="true" />}
+                            data-testid={`cancel-job-${j.id}`}
+                          />
+                        )}
                       </div>
-                      {j.cancellable !== false && (j.status === 'running' || isQueuedRow) && (
-                        <IconButton
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          onClick={() => {
-                            trackUiClick('canvas_run', 'cancel_job', {
-                              option_value: j.kind,
-                              ...(activeProjectId ? { work_id: activeProjectId } : {}),
-                            });
-                            void cancelJob(j.id);
-                          }}
-                          title={isQueuedRow ? qCopy.cancelQueue : t.workspace.cancelJob}
-                          aria-label={isQueuedRow ? qCopy.cancelQueue : t.workspace.cancelJob}
-                          icon={<RiStopFill size={14} aria-hidden="true" />}
-                          data-testid={`cancel-job-${j.id}`}
-                        />
-                      )}
-                      {(j.kind === 'stitch' || j.kind === 'export') && <ExportJobActions job={j} />}
                     </div>
                     {!isQueuedRow && j.videoDispatch?.status === 'submitting' && (
                       <span className="otv-muted" style={{ fontSize: 'var(--od-text-xs)' }}>
@@ -895,13 +940,13 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
               className="otv-input"
               value={templateName}
               onChange={(e) => setTemplateName(e.target.value)}
-              placeholder={copy.templateName}
+              placeholder={locale === 'zh-CN' ? '模板名称' : 'Template name'}
             />
             <input
               className="otv-input"
               value={templateDesc}
               onChange={(e) => setTemplateDesc(e.target.value)}
-              placeholder={copy.description}
+              placeholder={locale === 'zh-CN' ? '简短描述（可选）' : 'Short description (optional)'}
             />
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--od-space-6)' }}>
               <Button
@@ -951,8 +996,7 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
               });
               openModal('export', 'bundle');
             }}
-            disabled={!exportEnabled}
-            title={exportEnabled ? t.modals.exportTitle : exportHint}
+            title={t.modals.exportTitle}
             aria-label={t.modals.exportTitle}
             data-testid="share-bundle-btn"
           >
@@ -972,12 +1016,11 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
             });
             openModal('export', 'video');
           }}
-          disabled={!exportEnabled}
-          title={exportEnabled ? t.workspace.exportSettings : exportHint}
+          title={t.workspace.exportSettings}
           aria-label={t.workspace.exportSettings}
           data-testid="export-settings-btn"
         >
-          {hostChrome ? copy.export : t.workspace.exportSettings}
+          {hostChrome ? (isZh ? '导出' : 'Export') : t.workspace.exportSettings}
         </Button>
 
         <Dropdown
@@ -1090,7 +1133,7 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
                   work_id: project.id,
                   trigger: 'more_menu',
                 });
-                setTemplateName(copy.defaultTemplateName(project.name));
+                setTemplateName(`${project.name} 模板`);
                 setTemplateDesc(project.description ?? '');
                 setSaveTemplateOpen(true);
               }}
@@ -1101,8 +1144,6 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
               <DropdownItem
                 icon={<RiShareLine size={14} aria-hidden="true" />}
                 data-testid="more-menu-share"
-                disabled={!exportEnabled}
-                title={exportEnabled ? undefined : exportHint}
                 onClick={() => {
                   setMoreMenuOpen(false);
                   trackUiClick('canvas_header', 'open_export', {
@@ -1138,7 +1179,7 @@ export function CanvasSubBar({ hostChrome = false, inert = false }: { hostChrome
       {renameTarget && project.id === renameTarget.projectId && (
         <RenameCanvasDialog
           {...renameTarget}
-          isZh={isZh}
+          isZh={locale === 'zh-CN'}
           onClose={() => setRenameTarget(null)}
           returnFocus={switcherBtnRef}
         />

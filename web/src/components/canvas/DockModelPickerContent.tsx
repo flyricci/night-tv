@@ -1,6 +1,4 @@
-import React, { useState } from 'react';
-import { useMembership } from '../billing/useMembership';
-import { benefitLabel } from '../billing/MembershipView';
+import React from 'react';
 import RiArrowRightUpLine from 'open-design-ui/icons/arrow-right-up-line';
 import RiCheckLine from 'open-design-ui/icons/check-line';
 import RiLockLine from 'open-design-ui/icons/lock-line';
@@ -15,12 +13,6 @@ import { ModelAvatar } from '@/components/common/BrandIcons';
 import { AttributedOutboundLink } from '@/components/common/AttributedOutboundLink';
 import { modelKey } from '@/platform/models';
 import { hasConfiguredByokProvider, isPaidMultimodalPlan } from '@/utils/monetization';
-import type { VideoModelSelectionPlan } from './nodeModeSelection';
-
-export interface IncompatibleModelEntry {
-  model: ModelDescriptor;
-  plan: VideoModelSelectionPlan;
-}
 
 interface DockModelPickerContentProps {
   isZh: boolean;
@@ -29,11 +21,9 @@ interface DockModelPickerContentProps {
   modelSearch: string;
   onModelSearchChange: (q: string) => void;
   filteredModels: ModelDescriptor[];
-  incompatibleModels?: IncompatibleModelEntry[];
-  activeModeLabel?: string;
   localAgentModels?: ModelDescriptor[];
   currentModel?: ModelDescriptor;
-  onSelectModel: (model: ModelDescriptor, plan?: VideoModelSelectionPlan) => void;
+  onSelectModel: (model: ModelDescriptor) => void;
   canLogin: boolean;
   providers: ProviderConfig[];
   accountStatus: AccountStatus | null;
@@ -53,8 +43,6 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
   modelSearch,
   onModelSearchChange,
   filteredModels,
-  incompatibleModels = [],
-  activeModeLabel,
   localAgentModels = [],
   currentModel,
   onSelectModel,
@@ -69,15 +57,7 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
   onOpenLocalH3Settings,
   onOpenLocalAgentsSettings,
 }) => {
-  const view = useMembership(modelTab === 'video' && pricing && !!accountStatus?.signedIn);
-  const [expanded, setExpanded] = useState<string>();
   const renderModelRow = (m: ModelDescriptor) => {
-    const slug = m.providerKind === 'opendesign-account' ? m.id.replace(/^opendesign:/, '') : undefined;
-    const benefits = view.grants.filter(grant => grant.model === slug);
-    const top = benefits[0];
-    const percent = view.data?.discounts.find(row => row.model === slug)?.discountPercent;
-    const tag = top?.kind === 'unlimited' ? view.text.unlimited
-      : top ? view.text.off(top.discountPercent) : percent ? view.text.off(percent) : undefined;
     const available = isModelAvailable(m);
     const active = available && (m === currentModel || (currentModel !== undefined && modelKey(m) === modelKey(currentModel)));
     const meta = getModelPresentation(m);
@@ -87,7 +67,7 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
       m.priceLabel ??
       (meta.powerCredits !== undefined ? `⚡ ${meta.powerCredits}` : undefined);
 
-    const button = (
+    return (
       <Button
         key={modelKey(m)}
         type="button"
@@ -157,102 +137,20 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
         </div>
       </Button>
     );
-    if (!tag || !available) return button;
-    const open = expanded === m.id;
-    return <div key={modelKey(m)} className="tm-picker-item">
-      {button}
-      {top ? <Button variant="plain" size="xs" aria-expanded={open} onClick={() => setExpanded(open ? undefined : m.id)}>
-        {tag} ⓘ
-      </Button> : <span className="otv-model-tag" data-tone="value">{tag}</span>}
-      {top && open && benefits.map(g => <div className="tm-picker-info" key={JSON.stringify(g)}>{benefitLabel(g, view)}</div>)}
-    </div>;
-  };
-
-  const renderIncompatibleModelRow = ({ model: m, plan }: IncompatibleModelEntry) => {
-    const available = isModelAvailable(m);
-    const meta = getModelPresentation(m);
-    const primaryTag = meta.tags[0];
-    const note =
-      !available && m.disabledReason
-        ? m.disabledReason
-        : plan.incompatibilityNote || (isZh ? meta.summaryZh : meta.summaryEn);
-
-    return (
-      <div
-        key={modelKey(m)}
-        data-available={available ? 'true' : 'false'}
-        data-compatible="false"
-        data-target-mode={plan.targetMode}
-        data-model-group="cloud"
-        title={note}
-        className={cn(
-          'otv-model-row otv-model-row--incompatible',
-          !available && 'otv-mention-item--disabled',
-        )}
-      >
-        <div className="otv-model-row-main">
-          <ModelAvatar
-            modelId={m.id}
-            providerId={m.providerId}
-            size="sm"
-            preferMark
-          />
-          <div className="otv-model-row-text">
-            <div className="otv-model-row-title-line">
-              <span className="otv-model-row-name">{m.displayName}</span>
-              {primaryTag && (
-                <span
-                  className="otv-model-tag"
-                  data-tone={primaryTag.tone}
-                >
-                  {isZh ? primaryTag.labelZh : primaryTag.labelEn}
-                </span>
-              )}
-            </div>
-            <div className="otv-model-row-desc otv-model-row-desc--wrap">
-              {note}
-            </div>
-          </div>
-          <span className="otv-sr-only">{m.id}</span>
-        </div>
-
-        <div className="otv-model-row-right">
-          {!available ? (
-            <span className="otv-model-row-unavailable">
-              {isZh ? '不可用' : 'Unavailable'}
-            </span>
-          ) : (
-            <Button
-              type="button"
-              variant="secondary"
-              size="xs"
-              className="otv-model-switch-btn"
-              data-testid={`dock-model-switch-${m.id}`}
-              onClick={() => onSelectModel(m, plan)}
-            >
-              {plan.switchActionLabel}
-            </Button>
-          )}
-        </div>
-      </div>
-    );
   };
 
   const showLocalAgentGroup = modelTab === 'text' && localAgentModels.length > 0;
-  const showModeCompatibilityGroups =
-    modelTab === 'video' && Boolean(activeModeLabel) && incompatibleModels.length > 0;
-  const hasAnyModels =
-    showLocalAgentGroup || filteredModels.length > 0 || incompatibleModels.length > 0;
+  const hasAnyModels = showLocalAgentGroup || filteredModels.length > 0;
   return (
     <>
       <div className="otv-model-picker-header">
         <div className="otv-seg-tabs">
           {(
             [
-              { id: 'text', label: view.text.text },
-              { id: 'image', label: view.text.image },
-              { id: 'video', label: view.text.video },
-              { id: 'audio', label: view.text.audio },
+              { id: 'text', label: isZh ? '文本' : 'Text' },
+              { id: 'image', label: isZh ? '图片' : 'Image' },
+              { id: 'video', label: isZh ? '视频' : 'Video' },
+              { id: 'audio', label: isZh ? '音频' : 'Audio' },
             ] as const
           ).map((m) => (
             <Button
@@ -293,7 +191,7 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
             icon={<RiLoginBoxLine size={11} aria-hidden="true" />}
             onClick={onSignIn}
           >
-            <span>{isZh ? '登录 OpenDesign' : 'Sign in'}</span>
+            <span>{isZh ? '登录 Night TV' : 'Sign in'}</span>
           </Button>
         </div>
       )}
@@ -348,33 +246,7 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
                 {isZh ? '云端 / API 模型' : 'Cloud & API Models'}
               </div>
             )}
-            {showModeCompatibilityGroups ? (
-              <>
-                <div className="otv-mention-section-label" data-testid="dock-compatible-models-group">
-                  {isZh ? `支持「${activeModeLabel}」` : `Supports ${activeModeLabel}`}
-                </div>
-                {filteredModels.length > 0 ? (
-                  filteredModels.map(renderModelRow)
-                ) : (
-                  <div className="otv-model-group-empty">
-                    {isZh
-                      ? `当前目录中暂无支持「${activeModeLabel}」的模型`
-                      : `No models in the current catalog support ${activeModeLabel}`}
-                  </div>
-                )}
-                <div
-                  className="otv-mention-section-label otv-mention-section-label--spaced"
-                  data-testid="dock-incompatible-models-group"
-                >
-                  {isZh
-                    ? `其他模型（不支持「${activeModeLabel}」）`
-                    : `Other models (${activeModeLabel} unsupported)`}
-                </div>
-                {incompatibleModels.map(renderIncompatibleModelRow)}
-              </>
-            ) : (
-              filteredModels.map(renderModelRow)
-            )}
+            {filteredModels.map(renderModelRow)}
           </>
         ) : (
           <div className="otv-dock-popover-empty">
@@ -404,9 +276,7 @@ export const DockModelPickerContent: React.FC<DockModelPickerContentProps> = ({
         </div>
       )}
 
-      {modelTab === 'video' &&
-        !filteredModels.some((m) => m.providerId === 'local-minimax-h3') &&
-        !incompatibleModels.some((entry) => entry.model.providerId === 'local-minimax-h3') && (
+      {modelTab === 'video' && !filteredModels.some((m) => m.providerId === 'local-minimax-h3') && (
         <div className="otv-model-local-footer">
           <Button
             type="button"

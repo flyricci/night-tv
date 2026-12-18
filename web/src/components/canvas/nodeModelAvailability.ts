@@ -754,7 +754,7 @@ export function evaluateNodeModelAvailability(
         kind: 'account_sign_in_required',
         requiresSignIn: true,
         reason: isZh
-          ? `当前模型「${modelLabel}」需要登录 OpenDesign 账号后才能运行。`
+          ? `当前模型「${modelLabel}」需要登录 Night TV 账号后才能运行。`
           : `Model "${modelLabel}" requires signing in to OpenDesign first.`,
       };
     }
@@ -985,13 +985,13 @@ export function videoSettingChanges(nodes: CanvasNode[], specs: ExpectedVideoSpe
   return changes;
 }
 
-export function confirmVideoSettings(nodes: CanvasNode[], specs: ExpectedVideoSpecs, isZh: boolean, confirm: (message: string) => Promise<boolean>) {
+export function confirmVideoSettings(nodes: CanvasNode[], specs: ExpectedVideoSpecs, isZh: boolean) {
   const changes = videoSettingChanges(nodes, specs);
   if (!changes.length) return true;
   const message = isZh
     ? '当前模型不支持原视频规格。确定使用以下规格运行，或取消后在节点参数中重新选择。'
     : 'The current model no longer supports these video settings. Confirm to run with the changes below, or cancel to choose settings in the node.';
-  return confirm([message, ...changes].join('\n'));
+  return window.confirm([message, ...changes].join('\n'));
 }
 
 export function evaluateCanvasNodeAvailability(params: {

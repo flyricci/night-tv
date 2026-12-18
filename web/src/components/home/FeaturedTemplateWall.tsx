@@ -20,6 +20,8 @@ import {
   TemplateDetailModal,
 } from './TemplateDetailModal';
 import { filterVisibleCategories } from './templateHelpers';
+import { isStudioAuthenticated } from '../../utils/studioAuth';
+import { redirectToStudioLoginNow } from '../../api/transport';
 
 interface FeaturedTemplateWallProps {
   variant?: 'home' | 'page';
@@ -288,6 +290,17 @@ export function FeaturedTemplateWall({
       trigger,
       ...(typeof position === 'number' ? { position } : {}),
     });
+    // Night TV: visitors preview the canvas read-only, no login needed.
+    if (!(await isStudioAuthenticated())) {
+      if (item.serverTemplateId) {
+        void navigate(`/preview/${encodeURIComponent(item.serverTemplateId)}`);
+      } else {
+        // Local showcase cases have no read-only preview; ask for login
+        // up front instead of firing createProject into a raw 401.
+        redirectToStudioLoginNow();
+      }
+      return;
+    }
     onOpeningChange(item.id);
     try {
       const title = zh ? item.titleZh : item.titleEn;
@@ -512,6 +525,7 @@ export function FeaturedTemplateWall({
         onSelect={(next) => setPreviewId(next.id)}
         onSelectCategory={(nextCat) => setCategory(nextCat)}
         onRemix={(target) => void onOpenCanvas(target, 'detail_modal')}
+        onOpenCanvas={(target) => void onOpenCanvas(target, 'detail_modal')}
       />
     </section>
   );

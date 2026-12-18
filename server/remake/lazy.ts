@@ -1,38 +1,48 @@
 import { Hono, type Context } from 'hono';
 import { multipartRoutes } from '../request-guard.ts';
+import { standaloneApiPrefix } from '../../shared/api-prefix.ts';
 import type { RegisterRemakeRoutesOptions } from './routes.ts';
 
 // One service pair per server, shared by Studio and MCP even on concurrent first requests.
 export function lazyRemake(options: RegisterRemakeRoutesOptions, onFailure: (error: unknown) => void) {
   async function create() {
-    const [{ registerRemakeRoutes }, { RemakeService }, { AdaptService }, { LinkPreviews }] = await Promise.all([
-      import('./routes.ts'), import('./service.ts'), import('./adapt.ts'), import('./link-preview.ts'),
+    const [{ registerRemakeRoutes }, { RemakeService }, { AdaptService }] = await Promise.all([
+      import('./routes.ts'), import('./service.ts'), import('./adapt.ts'),
     ]);
     const { store, providers, tracker } = options;
     const remakeService = new RemakeService(store, providers, tracker, onFailure);
     const adaptService = new AdaptService(store, providers, remakeService, { tracker });
     const app = new Hono();
-    const previews = options.hosted ? undefined : new LinkPreviews();
-    registerRemakeRoutes(app, { ...options, previews, remakeService, adaptService });
-    return { app, adaptService, previews };
+    registerRemakeRoutes(app, { ...options, remakeService, adaptService });
+    return { app, adaptService };
   }
   let services: ReturnType<typeof create> | undefined;
-  const load = () => services ??= create().catch(error => {
+  return () => services ??= create().catch(error => {
     services = undefined;
     throw error;
-  });
-  return Object.assign(load, {
-    async close() { await (await services)?.previews?.close(); },
   });
 }
 
 export function mountLazyRemake(app: Hono, load: ReturnType<typeof lazyRemake>) {
-  const dispatch = async (c: Context) => (await load()).app.fetch(c.req.raw, c.env);
+  const dispatch = async (c: Context) => {
+    const url = new URL(c.req.url);
+    // NightBar TV serves the studio under /studio, so browser calls arrive as
+    // /studio/api/remake/... while the inner router is mounted at /api/remake.
+    if (url.pathname.startsWith(standaloneApiPrefix + '/remake/')) {
+      url.pathname = '/api' + url.pathname.slice(standaloneApiPrefix.length);
+      return (await load()).app.fetch(new Request(url, c.req.raw), c.env);
+    }
+    return (await load()).app.fetch(c.req.raw, c.env);
+  };
   app.all('/api/remake/*', dispatch);
+  app.all(standaloneApiPrefix + '/remake/*', dispatch);
   // guardApiRequests checks the last matched pattern before dispatch. Preserve
   // the specific upload patterns even while the inner router is still cold.
   for (const entry of multipartRoutes) {
     const [method, route] = entry.split(' ');
-    if (route.startsWith('/remake/')) app.on(method, '/api' + route, dispatch);
+    if (route.startsWith('/remake/')) {
+      app.on(method, '/api' + route, dispatch);
+      app.on(method, standaloneApiPrefix + route, dispatch);
+    }
   }
 }

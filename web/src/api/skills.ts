@@ -22,7 +22,7 @@ export interface SkillCatalogResponse {
 
 export function resolveSkillAssetUrl(rawUrl?: string): string | undefined {
   if (!rawUrl) return undefined;
-  if (rawUrl.startsWith('/api/')) return apiUrl(rawUrl);
+  if (rawUrl.startsWith('/api/')) return apiUrl(rawUrl.slice('/api'.length));
   return rawUrl;
 }
 

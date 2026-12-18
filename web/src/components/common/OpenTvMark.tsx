@@ -1,4 +1,3 @@
-import { BRAND } from '@shared/brand';
 import type { CSSProperties } from 'react';
 
 export interface OpenTvMarkProps {
@@ -12,7 +11,7 @@ export interface OpenTvMarkProps {
 export function OpenTvMark({
   size = 20,
   className,
-  title = BRAND.displayName,
+  title = 'Night TV',
   decorative = true,
   style,
 }: OpenTvMarkProps) {

@@ -1,0 +1,744 @@
+/* Night TV VI layer — matches nightbar.net homepage (暗涌·回南夜):
+ * deep near-black #050506, warm off-white #f5f2f0, pink accent #fa90b0,
+ * Georgia/Noto Serif SC display type, restrained glass pills.
+ * Imported last; overrides open-design-ui --od-* dark tokens only.
+ * No layout geometry changes except the mobile fixes at the bottom. */
+
+:root[data-theme='dark'] {
+  /* Neutral ramp, warm plum-tinted instead of flat gray */
+  --N0: #050506;
+  --N1: #171319;
+  --N2: #2b232e;
+  --N3: #453a49;
+  --N4: #6e5f72;
+  --N5: #978a99;
+  --N6: #b8abb6;
+  --N7: #d8d2d6;
+  --N8: #ece6e9;
+  --N9: #f5f2f0;
+  --N10: #faf7f5;
+  --N11: #ffffff;
+
+  --od-bg: #050506;
+  --od-inset: #0a090c;
+  --od-panel: #121013;
+  --od-card: #161318;
+  --od-raised: #1b171d;
+  --od-hover: #241e27;
+  --od-shell: #050506;
+  --od-workspace: #050506;
+  --od-canvas: #08080b;
+  --od-container: #171319;
+  --od-border: #2c262e;
+  --od-border-faint: #1e1a20;
+  --od-border-subtle: #171319;
+  --od-border-strong: #4a404c;
+  --od-border-selected: #fa90b0;
+  --od-outline-border: #2c262e;
+
+  --od-text: #f5f2f0;
+  --od-strong: #ffffff;
+  --od-muted: #cac1c4;
+  --od-dim: #a79ea4;
+  --od-placeholder: #8a8089;
+
+  /* Brand pink replaces vendor green/blue accent */
+  --od-brand: #fa90b0;
+  --od-accent: #fa90b0;
+  --od-accent-hover: #f64987;
+  --od-accent-soft: #33161f;
+  --od-brand-soft: #33161f;
+  --od-brand-border: #7a3350;
+  --od-brand-foreground: #f7c3d4;
+  --od-highlight: #3d1a28;
+  --od-focus: #efb3c5;
+  --od-link: #fa90b0;
+  --od-selected: #fa90b0;
+  --od-gold: #e3a7b8;
+
+  /* Primary CTA stays homepage-style off-white pill, pink-tinted hover */
+  --od-action: #f5f2f0;
+  --od-action-hover: #f7e3ea;
+  --od-on-action: #141013;
+
+  --od-overlay: rgb(5 5 6 / 72%);
+  --od-scrim: rgb(5 5 6 / 76%);
+  --od-scrim-solid: #050506;
+  --od-glass: rgba(23, 19, 25, 0.92);
+  --od-skeleton-base: #171319;
+  --od-skeleton-highlight: #241e27;
+  --od-chrome-icon: #b8abb6;
+  --od-chrome-hover: #241e27;
+  --od-chrome-active: #332a38;
+  --od-nav-hover: #171319;
+  --od-tab-selected-fill: #241e27;
+  --od-pagination-current-bg: #241e27;
+  --od-tooltip-bg: #f5f2f0;
+  --od-tooltip-fg: #141013;
+  --od-shadow-sm: 0 1px 2px rgb(0 0 0 / 45%), 0 1px 3px rgb(0 0 0 / 30%);
+  --od-shadow-md: 0 6px 24px rgb(0 0 0 / 55%), 0 2px 6px rgb(0 0 0 / 35%);
+  --od-shadow-lg: 0 24px 60px rgb(0 0 0 / 70%), 0 8px 16px rgb(0 0 0 / 40%);
+
+  --color-brand-gradient-from: #fa90b0;
+  --color-brand-gradient-to: #f64987;
+
+  --od-font-display: Georgia, 'Noto Serif SC', 'Songti SC', SimSun, serif;
+}
+
+/* Agent/composer gradient was vendor green; make it NightBar pink */
+:root {
+  --otv-grad-agent: linear-gradient(135deg, #fa90b0 0%, #f64987 100%);
+  --otv-accent-text: #f7c3d4;
+  --otv-scrollbar-thumb: color-mix(in srgb, #fa90b0 32%, transparent);
+  --otv-scrollbar-thumb-hover: color-mix(in srgb, #fa90b0 55%, transparent);
+  --otv-node-selected: #fa90b0;
+}
+
+::selection {
+  background: rgba(250, 144, 176, 0.38);
+  color: #fff;
+}
+
+/* Display type: serif wordmark + page titles, like the homepage */
+.otv-wordmark {
+  font-family: Georgia, 'Noto Serif SC', 'Songti SC', SimSun, serif;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+}
+.otv-page-title,
+.otv-featured-header h1,
+.otv-featured-header h2,
+.otv-featured-home-heading {
+  font-family: Georgia, 'Noto Serif SC', 'Songti SC', SimSun, serif;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+/* Vendor pricing promo banner (links to their pricing) — removed */
+.otv-announcement {
+  display: none !important;
+}
+
+/* Sidebar nav: pink active indicator like homepage nav underline */
+.otv-nav-item.active {
+  color: #fff;
+  box-shadow: inset 2px 0 0 #fa90b0;
+}
+.otv-featured-tab[aria-pressed='true'],
+.otv-featured-mode-btn.active {
+  box-shadow: inset 0 -2px 0 #fa90b0;
+}
+
+/* Template cards: pink rim on hover */
+.otv-featured-cover {
+  border: 1px solid rgba(245, 242, 240, 0.09);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+.otv-featured-card:hover .otv-featured-cover,
+.otv-featured-card:focus-within .otv-featured-cover {
+  border-color: rgba(250, 144, 176, 0.55);
+  box-shadow: 0 10px 30px -12px rgba(246, 73, 135, 0.35);
+}
+.otv-card:hover {
+  border-color: rgba(250, 144, 176, 0.35);
+}
+
+/* Inputs: pink focus ring */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline-color: #efb3c5;
+}
+
+/* ---------- Mobile fixes (≤720px) ---------- */
+@media (max-width: 720px) {
+  /* Full-width content, no right gutter */
+  .otv-home-main {
+    padding: 12px 12px 32px;
+    scrollbar-gutter: auto;
+  }
+  .otv-home-main:has(.otv-home-templates) {
+    padding-right: 12px;
+  }
+  .otv-home-container {
+    max-width: none;
+    width: 100%;
+  }
+
+  /* Template gallery: compact 2-column grid instead of one huge card */
+  .otv-featured-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 10px;
+  }
+  .otv-featured-cover {
+    border-radius: 10px;
+  }
+
+  /* Category tabs: one swipeable row, no wrapping waste */
+  .otv-featured-toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  .otv-featured-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+  .otv-featured-tabs {
+    flex-wrap: nowrap;
+  }
+
+  /* Sidebar becomes top bar: keep login/account button compact,
+     it previously overflowed the right edge as a huge white pill */
+  .otv-home-sidebar {
+    width: 100%;
+  }
+  .otv-sidebar-footer .otv-nav-item,
+  .otv-sidebar-account {
+    width: auto;
+    max-width: 46vw;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .otv-sidebar-footer {
+    min-width: 0;
+  }
+
+  /* Header actions (e.g. 刷新) compact */
+  .otv-featured-page-header {
+    align-items: center;
+  }
+  .otv-page-title {
+    font-size: 22px;
+  }
+}
+
+@media (max-width: 380px) {
+  .otv-featured-grid {
+    gap: 14px 8px;
+  }
+  .otv-home-main {
+    padding: 10px 10px 28px;
+  }
+}
+
+/* Night TV 参数/画布 toggle (CanvasSubBar) */
+.nbp-toggle{display:inline-flex;border:1px solid rgba(250,144,176,.45);border-radius:999px;overflow:hidden;flex:none;margin-right:6px}
+.nbp-toggle button{border:0;background:transparent;color:#cac1c4;font-size:12px;padding:4px 14px;cursor:pointer}
+.nbp-toggle button.nbp-on{background:#fa90b0;color:#2a0f1a;font-weight:600}
+
+/* ============================================================
+ * Night TV differentiation layer (2026-12-17, Ricci: UI as
+ * unlike upstream as possible, incl. canvas). Presentation only:
+ * no routes/functions changed. Palette: deep black #050506,
+ * pink #fa90b0/#f64987, plum #b98ac9, muted amber #d9a05b,
+ * warm off-white #f5f2f0, Georgia/Noto Serif SC display.
+ * ============================================================ */
+
+/* --- Channel / semantic colors remapped off vendor green/blue --- */
+:root[data-theme='dark'] {
+  --od-info: #b98ac9;          /* video channel: plum, was cyan/blue */
+  --od-gold: #d9a05b;          /* audio channel: muted amber */
+  --od-success: #e58bb0;       /* was vendor green */
+  --od-warning: #d9a05b;
+  --od-brand-primary: #fa90b0;
+  --otv-cyan: #b98ac9;
+  --otv-gold: #d9a05b;
+  --otv-dot-color: rgba(250, 144, 176, 0.16);
+  --otv-edge-stroke: #6e5f72;
+  --otv-canvas-bg: #070609;
+}
+
+body {
+  background:
+    radial-gradient(120% 90% at 85% -10%, rgba(246, 73, 135, 0.07), transparent 55%),
+    radial-gradient(90% 80% at -10% 110%, rgba(185, 138, 201, 0.06), transparent 55%),
+    #050506;
+}
+
+/* --- Brand lockup: wordmark + tagline, pink-ringed mark --- */
+.otv-brand-lockup { gap: 9px; }
+.otv-brand-lockup-mark {
+  padding: 3px;
+  border: 1px solid rgba(250, 144, 176, 0.55);
+  border-radius: 50%;
+  color: #fa90b0;
+  background: radial-gradient(circle at 35% 30%, rgba(250,144,176,.22), rgba(5,5,6,.9) 70%);
+}
+.otv-wordmark { position: relative; font-size: 17px; }
+.otv-wordmark::after {
+  content: '为夜晚 造工具';
+  display: block;
+  font-family: Georgia, 'Noto Serif SC', 'Songti SC', serif;
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 4px;
+  color: #fa90b0;
+  line-height: 1.5;
+}
+
+/* --- Sidebar: plum gradient, serif section labels, pill nav --- */
+.otv-home-sidebar {
+  background: linear-gradient(180deg, #100c12 0%, #0a080c 55%, #070609 100%);
+  border-right: 1px solid rgba(250, 144, 176, 0.14);
+}
+.otv-nav-section-label {
+  font-family: Georgia, 'Noto Serif SC', 'Songti SC', serif;
+  letter-spacing: 3px;
+  color: rgba(250, 144, 176, 0.75);
+  font-size: 11px;
+}
+.otv-nav-item {
+  border-radius: 999px;
+  letter-spacing: 0.4px;
+  transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+}
+.otv-nav-item:hover { transform: translateX(2px); }
+.otv-nav-item.active {
+  background: linear-gradient(90deg, rgba(250,144,176,.20), rgba(246,73,135,.06));
+  box-shadow: inset 2px 0 0 #fa90b0, 0 4px 14px -8px rgba(246,73,135,.55);
+}
+.otv-nav-item.active svg { color: #fa90b0; }
+.otv-sidebar-divider { background: linear-gradient(90deg, transparent, rgba(250,144,176,.35), transparent); }
+.otv-sidebar-avatar { box-shadow: 0 0 0 1.5px rgba(250,144,176,.6); }
+
+/* --- Gallery header: big serif + pink rule --- */
+.otv-featured-header h1, .otv-featured-header h2, .otv-featured-home-heading, .otv-page-title {
+  font-size: clamp(24px, 3.2vw, 34px);
+  letter-spacing: 2px;
+}
+.otv-featured-header { position: relative; padding-bottom: 10px; }
+.otv-featured-header::after {
+  content: '';
+  position: absolute; left: 0; bottom: 0;
+  width: 72px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, #fa90b0, #f64987, transparent);
+}
+.otv-featured-page-subtitle { color: #b8abb6; letter-spacing: 0.6px; }
+
+/* --- Category tabs: outline pills, pink fill when active --- */
+.otv-featured-tab, .otv-featured-mode-btn {
+  border: 1px solid rgba(245, 242, 240, 0.16);
+  border-radius: 999px;
+  padding: 5px 14px;
+  letter-spacing: 0.8px;
+  transition: all 140ms ease;
+}
+.otv-featured-tab:hover, .otv-featured-mode-btn:hover {
+  border-color: rgba(250, 144, 176, 0.6); color: #fff;
+}
+.otv-featured-tab[aria-pressed='true'], .otv-featured-mode-btn.active {
+  background: linear-gradient(135deg, #fa90b0, #f64987);
+  color: #2a0f1a;
+  font-weight: 700;
+  border-color: transparent;
+  box-shadow: 0 6px 18px -8px rgba(246, 73, 135, 0.7);
+}
+
+/* --- Template cards: poster-like, scrim, lift + pink glow --- */
+.otv-featured-card { transition: transform 180ms ease; }
+.otv-featured-card:hover { transform: translateY(-4px); }
+.otv-featured-cover {
+  border-radius: 18px;
+  border: 1px solid rgba(250, 144, 176, 0.14);
+  box-shadow: 0 14px 34px -18px rgba(0,0,0,.85);
+}
+.otv-featured-cover::after {
+  content: '';
+  position: absolute; inset: 0; z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(5,5,6,.18) 0%, transparent 34%, transparent 58%, rgba(20,8,16,.72) 100%);
+}
+.otv-featured-cover > img { transition: transform 320ms ease, filter 320ms ease; }
+.otv-featured-card:hover .otv-featured-cover > img { transform: scale(1.045); }
+.otv-featured-card:hover .otv-featured-cover {
+  border-color: rgba(250, 144, 176, 0.65);
+  box-shadow: 0 20px 42px -16px rgba(246, 73, 135, 0.45);
+}
+.otv-featured-copy h3, .otv-featured-title-btn {
+  font-family: Georgia, 'Noto Serif SC', 'Songti SC', serif;
+  letter-spacing: 0.8px;
+}
+.otv-featured-meta { color: #978a99; }
+.otv-featured-play {
+  background: rgba(42, 15, 26, 0.72);
+  border: 1px solid rgba(250, 144, 176, 0.7);
+  color: #fa90b0;
+  backdrop-filter: blur(4px);
+}
+.otv-featured-use { right: 10px; bottom: 10px; }
+.otv-featured-cover > button.otv-featured-use {
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.nb-template-use-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 60px;
+  height: 32px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(20, 8, 16, 0.72);
+  border: 1px solid rgba(250, 144, 176, 0.75);
+  color: #f7c3d4;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  line-height: 1;
+  white-space: nowrap;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.8);
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.otv-featured-card:hover .nb-template-use-btn,
+.otv-featured-card:focus-within .nb-template-use-btn {
+  background: linear-gradient(135deg, #fa90b0, #f64987);
+  border-color: transparent;
+  color: #2a0f1a;
+}
+.otv-sidebar-footer .nb-login-btn {
+  width: auto;
+  align-self: flex-start;
+  flex: none;
+  height: 38px;
+  padding: 0 16px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: rgba(20, 8, 16, 0.72);
+  border: 1px solid rgba(250, 144, 176, 0.75);
+  color: #f7c3d4;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px -10px rgba(0, 0, 0, 0.8);
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.otv-sidebar-footer .nb-login-btn:hover:not(:disabled) {
+  background: linear-gradient(135deg, #fa90b0, #f64987);
+  border-color: transparent;
+  color: #2a0f1a;
+}
+@media (max-width: 720px) {
+  .otv-sidebar-footer .nb-login-btn { margin-top: 0; }
+}
+.otv-badge, .otv-chip {
+  border-radius: 999px;
+  border: 1px solid rgba(250, 144, 176, 0.4);
+  color: #f7c3d4;
+  background: rgba(51, 22, 31, 0.55);
+  letter-spacing: 0.6px;
+}
+.otv-badge-cyan { border-color: rgba(185,138,201,.55); color: #dcc3ea; background: rgba(43,32,54,.55); }
+.otv-badge-gold { border-color: rgba(217,160,91,.55); color: #eed3ae; background: rgba(54,40,20,.55); }
+.otv-badge-success { border-color: rgba(229,139,176,.55); color: #f7c3d4; }
+
+/* --- Canvas backdrop: vignette + plum-pink dot grid --- */
+.otv-flow-wrap, .react-flow {
+  background:
+    radial-gradient(110% 85% at 50% 0%, rgba(246,73,135,.055), transparent 55%),
+    radial-gradient(120% 120% at 50% 115%, rgba(185,138,201,.05), transparent 60%),
+    #070609;
+}
+.react-flow__background { opacity: 0.9; }
+
+/* --- Canvas nodes: plum gradient card, pink top bar, serif eyebrow --- */
+.otv-node-surface {
+  border-radius: 20px;
+  background: linear-gradient(165deg, #1d1620 0%, #141017 55%, #100c13 100%);
+  border: 1px solid rgba(250, 144, 176, 0.16);
+  box-shadow: 0 18px 40px -20px rgba(0,0,0,.9);
+}
+.otv-node-surface::before {
+  content: '';
+  position: absolute; top: 0; left: 14px; right: 14px; height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, transparent, #fa90b0 30%, #f64987 55%, #d9a05b 85%, transparent);
+  opacity: 0.85;
+  z-index: 3;
+  pointer-events: none;
+}
+.otv-node:hover .otv-node-surface { border-color: rgba(250, 144, 176, 0.42); }
+.otv-node.selected .otv-node-surface, .otv-node.otv-node-selected .otv-node-surface {
+  border-color: #fa90b0;
+  box-shadow: 0 0 0 1.5px rgba(250,144,176,.75), 0 22px 48px -18px rgba(246,73,135,.5);
+}
+.otv-node-eyebrow-title {
+  font-family: Georgia, 'Noto Serif SC', 'Songti SC', serif;
+  letter-spacing: 1px;
+  font-size: 14px;
+}
+.otv-node-eyebrow-icon {
+  color: #fa90b0;
+  background: rgba(51, 22, 31, 0.75);
+  border: 1px solid rgba(250, 144, 176, 0.4);
+  border-radius: 8px;
+  padding: 3px;
+}
+.otv-node-actions {
+  border-radius: 999px;
+  background: rgba(23, 17, 25, 0.94);
+  border: 1px solid rgba(250, 144, 176, 0.35);
+  box-shadow: 0 12px 30px -12px rgba(246,73,135,.45);
+}
+.otv-node-thumb, .otv-node-input-thumb { border-radius: 12px; }
+
+/* --- Ports/handles: dark beads with channel-colored rings --- */
+.otv-flow-wrap .otv-node .otv-handle-port.react-flow__handle {
+  width: 13px; height: 13px;
+  background: #141017;
+  border-width: 2.5px;
+  box-shadow: 0 0 0 3px rgba(5,5,6,.65), 0 4px 10px rgba(0,0,0,.6);
+}
+.otv-port-dot { box-shadow: 0 0 6px currentColor; }
+
+/* --- Edges: thicker, channel colors, dashed text, glow when active --- */
+.otv-flow-wrap .react-flow__edge-path.otv-semantic-edge-path { stroke-width: 2.1; }
+.otv-flow-wrap .react-flow__edge-path.otv-edge-ch-text { stroke: #8d7d91; stroke-dasharray: 5 4; }
+.otv-flow-wrap .react-flow__edge-path.otv-edge-ch-image { stroke: #fa90b0; }
+.otv-flow-wrap .react-flow__edge-path.otv-edge-ch-video { stroke: #b98ac9; }
+.otv-flow-wrap .react-flow__edge-path.otv-edge-ch-audio { stroke: #d9a05b; }
+.otv-flow-wrap .react-flow__edge.selected .react-flow__edge-path,
+.otv-flow-wrap .react-flow__edge.animated .react-flow__edge-path {
+  stroke-width: 2.8;
+  filter: drop-shadow(0 0 5px rgba(250, 144, 176, 0.65));
+}
+.otv-flow-wrap .react-flow__connection-path { stroke: #fa90b0; stroke-width: 2.2; stroke-dasharray: 6 4; }
+.otv-edge-label-pill {
+  background: rgba(23,17,25,.94);
+  border: 1px solid rgba(250,144,176,.4);
+  color: #f7c3d4;
+  border-radius: 999px;
+}
+
+/* --- Canvas chrome: minimap, controls, bottom bar, subbar --- */
+.react-flow__minimap {
+  border-radius: 14px;
+  border: 1px solid rgba(250, 144, 176, 0.35);
+  background: rgba(16, 12, 19, 0.92) !important;
+  overflow: hidden;
+  box-shadow: 0 16px 36px -16px rgba(0,0,0,.9);
+}
+.react-flow__controls {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(250, 144, 176, 0.3);
+  box-shadow: 0 12px 28px -14px rgba(0,0,0,.9);
+}
+.react-flow__controls button {
+  background: #171219; color: #f5f2f0; border-bottom: 1px solid rgba(250,144,176,.16);
+}
+.react-flow__controls button:hover { background: #2b1a26; color: #fa90b0; }
+.react-flow__controls button svg { fill: currentColor; }
+.otv-canvas-bottom-bar, .otv-dock-composer-box, .otv-agent-composer-box {
+  border-radius: 18px;
+  border: 1px solid rgba(250, 144, 176, 0.28);
+  background: linear-gradient(170deg, rgba(29,22,32,.96), rgba(16,12,19,.96));
+  box-shadow: 0 20px 44px -20px rgba(0,0,0,.92);
+}
+.otv-bar-run-btn, .otv-dock-run-btn, .otv-agent-composer-send-btn {
+  background: linear-gradient(135deg, #fa90b0, #f64987) !important;
+  color: #2a0f1a !important;
+  border-radius: 999px;
+  font-weight: 700;
+  box-shadow: 0 8px 20px -8px rgba(246,73,135,.75);
+}
+.otv-subbar-export-btn, .otv-subbar-share-btn, .otv-subbar-signin-btn {
+  border-radius: 999px;
+  border: 1px solid rgba(250,144,176,.45);
+}
+.otv-canvas-switcher-popover, .otv-home-popover, .otv-user-popover, .otv-dock-popover {
+  border-radius: 16px;
+  border: 1px solid rgba(250,144,176,.3);
+  background: linear-gradient(170deg, #1d1620, #120e15);
+  box-shadow: 0 24px 54px -20px rgba(0,0,0,.92);
+}
+.otv-canvas-switcher-item { border-radius: 10px; }
+.otv-canvas-switcher-active-pill { background: rgba(250,144,176,.18); color: #f7c3d4; }
+
+/* --- Agent panel --- */
+.otv-agent-sidebar, .otv-agent-floating {
+  background: linear-gradient(180deg, #130e16 0%, #0b090e 100%);
+  border-left: 1px solid rgba(250, 144, 176, 0.16);
+}
+.otv-agent-empty-title, .otv-agent-prompt-title {
+  font-family: Georgia, 'Noto Serif SC', 'Songti SC', serif;
+  letter-spacing: 1px;
+}
+.otv-agent-hero-icon {
+  background: linear-gradient(135deg, #fa90b0, #f64987);
+  color: #2a0f1a;
+  border-radius: 16px;
+  box-shadow: 0 14px 30px -12px rgba(246,73,135,.7);
+}
+.otv-agent-prompt-card {
+  border-radius: 14px;
+  border: 1px solid rgba(250,144,176,.18);
+  background: rgba(29,22,32,.6);
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+.otv-agent-prompt-card:hover { border-color: rgba(250,144,176,.55); transform: translateY(-2px); }
+.otv-agent-prompt-dot { background: #fa90b0; box-shadow: 0 0 7px rgba(250,144,176,.9); }
+
+/* --- Modals / settings / inputs / buttons --- */
+.otv-modal-backdrop { backdrop-filter: blur(6px); background: rgba(5,5,6,.74); }
+.otv-modal {
+  border-radius: 20px;
+  border: 1px solid rgba(250,144,176,.28);
+  background: linear-gradient(170deg, #1b151f, #100c13);
+  box-shadow: 0 34px 80px -28px rgba(0,0,0,.95), 0 0 0 1px rgba(250,144,176,.08);
+}
+.otv-modal-title {
+  font-family: Georgia, 'Noto Serif SC', 'Songti SC', serif;
+  letter-spacing: 1.5px;
+}
+.otv-btn { border-radius: 999px; letter-spacing: 0.4px; }
+.otv-btn-primary:not([data-odui-component]) {
+  background: #f5f2f0; color: #1c1118; font-weight: 700;
+}
+.otv-btn-primary:not([data-odui-component]):hover:not(:disabled) {
+  background: linear-gradient(135deg, #f7c3d4, #fa90b0);
+}
+.otv-btn-gold {
+  background: linear-gradient(135deg, #e9c08a, #d9a05b);
+  color: #2a1c0c; font-weight: 700; border: 0;
+}
+input, textarea, select {
+  border-radius: 12px;
+}
+input:focus, textarea:focus, select:focus {
+  border-color: rgba(250,144,176,.65) !important;
+  box-shadow: 0 0 0 3px rgba(250,144,176,.18);
+}
+
+/* --- Params view accents (nbp- classes from params.css) --- */
+.nbp-toggle { box-shadow: 0 6px 16px -8px rgba(246,73,135,.6); }
+
+/* --- Mobile: keep density, no overflow --- */
+@media (max-width: 720px) {
+  .otv-wordmark::after { display: none; }
+  .otv-featured-cover { border-radius: 14px; }
+  .otv-featured-card:hover { transform: none; }
+  .otv-nav-item:hover { transform: none; }
+  .otv-modal { border-radius: 16px; }
+}
+
+
+/* NightBar three product lines: TV / 办公工具 / 娱乐工具 */
+.nb-lines{display:flex;gap:6px;padding:14px 10px 12px;margin-bottom:8px;border-bottom:1px solid rgba(250,144,176,.14);overflow-x:auto;scrollbar-width:none}
+.nb-lines::-webkit-scrollbar{display:none}
+.nb-line-tab{flex:none;padding:6px 13px;border-radius:999px;border:1px solid rgba(245,242,240,.18);color:#cac1c4;font-size:13px;letter-spacing:.6px;text-decoration:none;white-space:nowrap;transition:all 140ms ease}
+.nb-line-tab:hover{border-color:rgba(250,144,176,.65);color:#fff}
+.nb-line-tab.nb-line-on{background:linear-gradient(135deg,#fa90b0,#f64987);color:#2a0f1a;font-weight:700;border-color:transparent;box-shadow:0 6px 18px -8px rgba(246,73,135,.7)}
+.nb-tools-page{max-width:980px;margin:0 auto;padding:28px 20px 48px}
+.nb-tools-eyebrow{font-size:11px;letter-spacing:5px;color:rgba(250,144,176,.8)}
+.nb-tools-title{font-family:Georgia,"Noto Serif SC","Songti SC",serif;font-size:clamp(28px,4vw,38px);letter-spacing:3px;margin:8px 0 6px;color:#f5f2f0}
+.nb-tools-sub{color:#b8abb6;letter-spacing:.6px;margin:0 0 22px}
+.nb-tools-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.nb-tool-card{border-radius:18px;border:1px solid rgba(250,144,176,.18);background:linear-gradient(165deg,#1d1620,#110d14);padding:18px;box-shadow:0 16px 34px -20px rgba(0,0,0,.9)}
+.nb-tool-card-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nb-tool-card h2{font-family:Georgia,"Noto Serif SC","Songti SC",serif;font-size:19px;letter-spacing:1.5px;margin:0;color:#f5f2f0}
+.nb-tool-card p{color:#978a99;font-size:13px;line-height:1.65;margin:10px 0 0}
+.nb-tool-soon{flex:none;font-size:11px;letter-spacing:2px;color:#f7c3d4;border:1px solid rgba(250,144,176,.45);border-radius:999px;padding:3px 10px;background:rgba(51,22,31,.55)}
+.nb-tools-note{color:#8a8089;font-size:13px;margin-top:22px;letter-spacing:.4px}
+@media (max-width:720px){
+  .nb-lines{padding:8px 10px 10px;margin-bottom:4px}
+  .nb-tools-page{padding:18px 14px 40px}
+  .nb-tools-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .nb-tool-card{padding:14px;border-radius:14px}
+  .nb-tool-card h2{font-size:16px}
+}
+@media (max-width:380px){.nb-tools-grid{grid-template-columns:1fr}}
+
+/* Three-line tabs fit fixes: wrap on desktop sidebar, full row on mobile */
+.nb-lines{flex-wrap:wrap;overflow-x:visible}
+.nb-line-tab{padding:5px 11px;font-size:12.5px}
+@media (max-width:720px){
+  .otv-home-sidebar{flex-wrap:wrap}
+  .nb-lines{order:-1;flex:1 1 100%;width:100%;padding:2px 0 8px;margin-bottom:2px;flex-wrap:nowrap;overflow-x:auto}
+  .nb-line-tab{font-size:13px;padding:6px 14px}
+}
+
+
+/* --- Mobile overall fit (<=640px): compact, nothing half-cut --- */
+@media (max-width: 640px) {
+  .otv-home-shell, .otv-home-main, .otv-home-container { min-width: 0; max-width: 100%; }
+  .otv-home-main { padding: 10px 12px 28px; }
+
+  /* Top bar: brand + GitHub + balance all complete */
+  .otv-row1 { padding: 0 8px; gap: 6px; }
+  .otv-row1-with-sidebar .otv-row1-start { width: auto; padding: 0 2px; border-right: 0; }
+  .otv-brand-lockup { padding: 0 4px; gap: 6px; }
+  .otv-wordmark { font-size: 19px; }
+  .otv-row1-right { gap: 6px; min-width: 0; }
+  .otv-github-stars { padding: 0 9px; height: 30px; font-size: 12.5px; }
+  .tv-balance { font-size: 12.5px; white-space: nowrap; }
+
+  /* Sidebar becomes stacked compact rows: product lines / nav / account */
+  .otv-home-sidebar { flex-wrap: wrap; gap: 4px 6px; padding: 6px 10px 8px; }
+  .nb-lines { flex: 1 1 100%; padding: 2px 0 6px; margin-bottom: 0; }
+  .otv-sidebar-scroll {
+    flex: 1 1 100%; order: 2; flex-wrap: wrap; overflow: visible;
+    -webkit-mask-image: none; mask-image: none; gap: 4px; padding-right: 0;
+  }
+  .otv-sidebar-scroll .otv-nav-item {
+    height: 30px; padding: 0 9px; gap: 5px; font-size: 12.5px; white-space: nowrap;
+  }
+  .otv-sidebar-footer {
+    flex: 1 1 100%; order: 3; flex-direction: row; flex-wrap: wrap;
+    align-items: center; gap: 6px; padding-top: 2px; min-width: 0;
+  }
+  .otv-sidebar-footer .otv-nav-item {
+    width: auto; max-width: none; height: 32px; padding: 0 9px;
+    font-size: 12.5px; white-space: nowrap; overflow: visible;
+  }
+  .otv-sidebar-account { width: auto; max-width: none; flex: 0 1 auto; }
+  .otv-nav-item.otv-sidebar-user { width: auto; max-width: none; }
+  .otv-sidebar-identity, .otv-sidebar-name { overflow: visible; white-space: nowrap; text-overflow: clip; }
+
+  /* Hero: two compact cards side by side, recent projects below, two complete */
+  .otv-home-hero-grid[data-projects] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px; max-width: none;
+  }
+  .otv-hero-card { min-height: 84px; padding: 10px 6px; gap: 7px; border-radius: 14px; }
+  .otv-hero-plus-tile { width: 26px; height: 26px; margin-block: 0; }
+  .otv-hero-folder-icon svg { width: 26px; height: 26px; }
+  .otv-hero-title { font-size: 13.5px; line-height: 1.3; white-space: nowrap; }
+  .otv-hero-long-title { display: none; }
+  .otv-hero-short-title { display: inline; }
+  .otv-recent-projects { grid-column: 1 / -1; }
+  .otv-recent-track {
+    grid-auto-columns: calc((100% - 8px) / 2); gap: 8px; height: 84px;
+    scroll-snap-type: x mandatory;
+  }
+  .otv-recent-track[data-fade-right] { -webkit-mask-image: none; mask-image: none; }
+  .otv-recent-project { border-radius: 14px; }
+  .otv-recent-copy { padding: 18px 10px 8px; font-size: 12.5px; }
+  .otv-recent-copy time { display: none; }
+
+  /* Composer + inspiration chips: wrap complete, no half chips */
+  .otv-home-agent-band { padding: 10px 0 4px; }
+  .otv-composer-card { padding: 10px; border-radius: 16px; }
+  .otv-composer-controls { flex-wrap: wrap; gap: 6px; }
+  .otv-composer-rail-track { overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  .otv-composer-rail-items {
+    flex-wrap: wrap; justify-content: center; margin-inline: 0; gap: 6px; width: 100%;
+  }
+  .otv-composer-query-pill { height: 29px; padding: 0 11px; font-size: 12px; }
+
+  /* Featured categories: wrap complete */
+  .otv-featured-toolbar { flex-wrap: wrap; overflow: visible; }
+  .otv-featured-tabs { flex-wrap: wrap; gap: 6px; }
+  .otv-featured-tab { padding: 6px 12px; font-size: 12.5px; }
+  .otv-featured-grid { gap: 14px 10px; }
+}
+@media (max-width: 380px) {
+  .otv-sidebar-scroll .otv-nav-item { padding: 0 7px; font-size: 12px; }
+  .otv-sidebar-footer .otv-nav-item { padding: 0 7px; font-size: 12px; }
+  .otv-sidebar-footer .nb-login-btn { padding: 0 12px; }
+  .tv-balance { font-size: 12px; }
+}

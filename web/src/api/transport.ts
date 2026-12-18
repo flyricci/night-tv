@@ -1,10 +1,6 @@
-import { readHomePlacements } from './homePlacements.ts';
-import type { Locale } from '../i18n/locale.ts';
-import { BRAND } from '../../../shared/brand.ts';
 import { productApiPrefix, type AuthFailure, type SessionAccount } from '@opendesignai/contracts';
 import { shellFetch, type ShellSdk } from '@opendesignai/shell-sdk';
 import { hostedApiPrefix, standaloneApiPrefix } from '../../../shared/api-prefix.ts';
-import { localStartupRead, waitForProxyOrAbort } from '../../../shared/desktop-startup.ts';
 import { abortJobRequests } from './job-poll.ts';
 
 interface ApiMount {
@@ -38,9 +34,9 @@ function needsLogin(account?: SessionAccount) {
 // Called by mount after connectShell(ctx.bridge), before rendering the product.
 // Unmount the React root and stop the store before calling the returned disposer.
 export function mountApi({ manifest, sdk, account }: ApiMount): () => void {
-  if (mounted) throw new Error(`${BRAND.displayName} API already mounted`);
+  if (mounted) throw new Error('NightBar TV API already mounted');
   const prefix = productApiPrefix(manifest.name);
-  if (prefix !== hostedApiPrefix) throw new Error(`Unexpected ${BRAND.displayName} product name`);
+  if (prefix !== hostedApiPrefix) throw new Error('Unexpected NightBar TV product name');
   const host: HostedApi = {
     send: sdk.fetch ?? shellFetch, session: sdk.session,
     requests: new AbortController(), paused: needsLogin(account), streams: new Set(),
@@ -92,36 +88,94 @@ async function reportFailure(host: HostedApi, failure: AuthFailure): Promise<voi
   host.streams.forEach(listener => listener('reset'));
 }
 
-declare const __OPENTV_MOUNTED__: boolean;
-const mountedBuild = typeof __OPENTV_MOUNTED__ !== 'undefined' && __OPENTV_MOUNTED__;
-const standaloneFetch = (url: string, init?: RequestInit) => fetch(url, init);
-// Public CMS files live outside both API prefixes. Never route these
-// requests through the host with the user's signed-in session.
-export function fetchHomePlacements(language: Locale, signal: AbortSignal) {
-  return readHomePlacements(language, signal, standaloneFetch);
+// NightBar TV: the studio sits behind our own session login. When an
+// unauthenticated write/agent/generation request is rejected with
+// login_required, send the user to the NightBar TV login page (with a
+// return path) instead of surfacing a raw "login_required" toast.
+// Public browsing must not be yanked away: read-only requests and
+// background tracking/heartbeat writes never redirect, and we redirect
+// at most once per page load.
+let loginRedirectStarted = false;
+export function maybeRedirectToStudioLogin(status: number, body: unknown, method?: string, requestUrl?: string): boolean {
+  if (status !== 401 || loginRedirectStarted) return false;
+  const err = (body as { error?: unknown } | null)?.error;
+  const code = typeof err === 'string' ? err : (err as { code?: unknown } | null)?.code;
+  if (code !== 'login_required') return false;
+  if (typeof window === 'undefined') return false;
+  const { pathname, search } = window.location;
+  if (!pathname.startsWith('/studio/') || pathname === '/studio/login') return false;
+  const m = (method ?? 'GET').toUpperCase();
+  const isWrite = m !== 'GET' && m !== 'HEAD';
+  const url = requestUrl ?? '';
+  if (/tracking|analytics|heartbeat|\/ping\b/.test(url)) return false;
+  // Only write/generate actions bounce to login. Background sensitive GETs
+  // (account/settings/providers/mcp polling) and read-only browsing —
+  // including the synthetic preview-* demo canvas — must never redirect.
+  if (!isWrite) return false;
+  if (pathname.includes('/projects/preview-')) return false;
+  loginRedirectStarted = true;
+  const next = encodeURIComponent(pathname + search);
+  window.location.assign(`/studio/login?next=${next}`);
+  return true;
 }
 
-let pendingProxy: Promise<void> | undefined;
-let waitForProxy = !mountedBuild && typeof document !== 'undefined' && document.documentElement?.dataset?.proxyPending !== undefined;
+export function isStudioLoginRedirectStarted(): boolean { return loginRedirectStarted; }
+export function redirectToStudioLoginNow(): void {
+  if (loginRedirectStarted || typeof window === "undefined") return;
+  const { pathname, search } = window.location;
+  if (pathname === "/studio/login") return;
+  loginRedirectStarted = true;
+  window.location.assign(`/studio/login?next=${encodeURIComponent(pathname + search)}`);
+}
+
+// NightBar TV preview mode: visitors inspect a template canvas under a
+// synthetic preview-* project that does not exist server-side. Autosave /
+// media-health / project-meta writes are answered locally so panning,
+// zooming and node inspection never bounce to login; any real action
+// (run/generate/upload/agent/delete) goes to the login page instead.
+function previewGuardResponse(path: string, init?: RequestInit): Response | null {
+  const m = (init?.method ?? 'GET').toUpperCase();
+  if (m === 'GET' || m === 'HEAD') return null;
+  if (!/\/projects\/preview-/.test(path)) return null;
+  const json = (body: unknown) => new Response(JSON.stringify(body), {
+    status: 200, headers: { 'Content-Type': 'application/json' },
+  });
+  if (/\/media-health$/.test(path)) return json({ mediaHealth: {} });
+  if (/\/canvases\/[^/]+$/.test(path) && m === 'PUT') {
+    let body: Record<string, unknown> = {};
+    try { body = JSON.parse(String(init?.body ?? '{}')); } catch { /* keep empty */ }
+    if (!Array.isArray(body.nodes)) {
+      // Rename and other edits require login.
+      redirectToStudioLoginNow();
+      throw new DOMException('login_required', 'AbortError');
+    }
+    const projectId = decodeURIComponent(path.split('/projects/')[1]?.split('/')[0] ?? '');
+    const canvasId = decodeURIComponent(path.split('/canvases/')[1] ?? '');
+    return json({ canvas: { ...body, id: canvasId, projectId, nodes: body.nodes ?? [], edges: body.edges ?? [], name: body.name ?? '画布', createdAt: body.createdAt ?? new Date().toISOString(), updatedAt: new Date().toISOString() } });
+  }
+  if (/\/projects\/preview-[^/]+$/.test(path) && (m === 'PATCH' || m === 'PUT')) {
+    return json({ project: { id: decodeURIComponent(path.split('/projects/')[1] ?? '') } });
+  }
+  redirectToStudioLoginNow();
+  throw new DOMException('login_required', 'AbortError');
+}
 
 export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+  const preview = previewGuardResponse(path, init);
+  if (preview) return preview;
   const host = mounted;
   const url = apiUrl(path);
   if (host === undefined) {
-    // Pending background reads could otherwise occupy every Chromium HTTP/1
-    // connection before the project, its JS chunks or the orb can load.
-    if (!mountedBuild && waitForProxy && (!init?.method || init.method === 'GET') &&
-        !localStartupRead(url.slice(standaloneApiPrefix.length).split('?')[0])) {
-      pendingProxy ??= standaloneFetch(apiUrl('/health?media=0&waitForProxy=1'), { cache: 'no-store' })
-        .then(response => response.body?.cancel())
-        .catch(() => { /* fail-open: the server still gates every remote operation */ })
-        .finally(() => { waitForProxy = false; });
-      await waitForProxyOrAbort(pendingProxy, init?.signal);
-      init?.signal?.throwIfAborted();
+    const response = await fetch(url, init);
+    if (response.status === 401) {
+      const body = await response.clone().json().catch(() => null);
+      if (maybeRedirectToStudioLogin(response.status, body, init?.method, url)) {
+        throw new DOMException("login_required", "AbortError");
+      }
     }
-    return standaloneFetch(url, init);
+    return response;
   }
-  if (host === null) throw new DOMException(`${BRAND.displayName} API unmounted`, 'AbortError');
+  if (host === null) throw new DOMException('NightBar TV API unmounted', 'AbortError');
   const signal = init?.signal ? AbortSignal.any([host.requests.signal, init.signal]) : host.requests.signal;
   signal.throwIfAborted();
   const response = await host.send(url, {
@@ -154,5 +208,8 @@ export function canOpenEvents(): boolean {
 }
 
 export function productMediaUrl(path: string): string {
-  return isApiMounted() && /^\/(covers|stills)\//.test(path) ? apiUrl(path) : path;
+  if (!/^\/(covers|stills)\//.test(path)) return path;
+  // Hosted builds serve these through the API prefix; the standalone studio
+  // is mounted under /studio, where the static files live.
+  return isApiMounted() ? apiUrl(path) : '/studio' + path;
 }
