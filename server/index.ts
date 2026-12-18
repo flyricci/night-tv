@@ -4016,7 +4016,7 @@ export async function createServer(
     eventsShutdown.abort();
     const closeWatcher = maintenance.drain().then(() => watcher.closeAll());
     cancelLocalH3(providers);
-    await Promise.all([closeWatcher, cancelPendingLogin(), runtime?.close(), children.close(), jobs.close(), agentRuntime.close(), waitForStartupMcpReady()]);
+    await Promise.all([closeWatcher, cancelPendingLogin(), runtime?.close(), children.close(), remake.close(), jobs.close(), agentRuntime.close(), waitForStartupMcpReady()]);
     if (shouldWriteRuntimeState) {
       await clearRuntimeStateIfOwned(process.pid, runtimeStatePath).catch(() => undefined);
     }
