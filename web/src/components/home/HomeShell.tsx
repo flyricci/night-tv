@@ -38,6 +38,7 @@ import { useI18n } from '../../store/useI18n';
 import { trackUiClick } from '../../tracking/tracert';
 import { canOpenPricingPage, useDisplayedWallet } from '../billing/Billing';
 import { isHostChromeMode } from '../../utils/hostChrome';
+import { isStudioAuthenticated } from '../../utils/studioAuth';
 import { formatWorkspaceScope } from '../../utils/accountBilling';
 import { LazyBoundary } from '../common/RouteBoundary';
 import './home-motion.css';
@@ -103,6 +104,8 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
   const pricingLabel = showWallet ? pricingLabels[locale] : t.app.memberCenter;
 
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [studioAuthed, setStudioAuthed] = useState(false);
+  useEffect(() => { void isStudioAuthenticated().then(setStudioAuthed); }, []);
 
   const matchedTab = pathToHomeTab(location.pathname);
   const mainRef = useRef<HTMLElement>(null);
@@ -212,6 +215,16 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
         </div>
 
         <div className="otv-sidebar-footer" style={{ position: 'relative' }}>
+          {studioAuthed && (
+            <NavLink
+              to="/stats"
+              className={({ isActive }) => `otv-nav-item ${isActive ? 'active' : ''}`}
+              data-testid="nav-stats"
+            >
+              <RiKanbanView size={15} />
+              <span>访客统计</span>
+            </NavLink>
+          )}
           <NavLink
             to={homeTabToPath('usage')}
             className={({ isActive }) => `otv-nav-item ${isActive ? 'active' : ''}`}

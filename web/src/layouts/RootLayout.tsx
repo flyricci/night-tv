@@ -27,6 +27,7 @@ import { ACCOUNT_CHANGE_KEY, confirmCanvasLeave, useAppStore, type HomeTab } fro
 import { useRuntimeConfig } from '../store/useRuntimeConfig';
 import { useI18n } from '../store/useI18n';
 import { isHostChromeMode } from '../utils/hostChrome';
+import { trackNightPageView } from '../utils/nightStats';
 
 const HOST_HOME_VIEWS = new Set<HomeTab>([
   'home',
@@ -97,6 +98,7 @@ export function RootLayout() {
   const hostChrome = !hosted && isHostChromeMode();
 
   useEffect(() => abortJobRequests, []);
+  useEffect(() => { trackNightPageView(location.pathname); }, [location.pathname]);
   const openOrCreateDefaultCanvas = useCallback(async (targetProjectId?: string, targetCanvasId?: string) => {
     if (targetProjectId) {
       const res = await openProject(targetProjectId).catch(() => null);

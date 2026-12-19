@@ -164,6 +164,8 @@ import {
   type OpenTvTrackerOptions,
 } from './tracking.ts';
 import { injectTrackingRuntimeConfigIntoHtml } from '../shared/tracking-config.ts';
+import { nightStatsSummary, recordPageView } from './night-stats.ts';
+import { isStudioAuthenticated as isNightStudioAuthenticated, loginRequiredBody } from './studio-auth.ts';
 import {
   injectUiPreferencesIntoHtml,
   parseUiPreferenceSource,
@@ -573,6 +575,25 @@ export async function createServer(
     return c.json(tracker.getBrowserRuntimeConfig(), 200, {
       'Cache-Control': 'no-store',
     });
+  });
+
+  // Night TV first-party visitor stats: stored only on this server.
+  api.post('/night-stats/event', async (c) => {
+    let page: unknown;
+    try {
+      const body = await c.req.json() as { page?: unknown };
+      page = body?.page;
+    } catch { /* empty body still counts as a visit */ }
+    recordPageView(c.req.raw, page);
+    return c.body(null, 204, { 'Cache-Control': 'no-store' });
+  });
+
+  api.get('/night-stats/summary', async (c) => {
+    if (!await isNightStudioAuthenticated(c.req.raw)) {
+      return c.json(loginRequiredBody, 401, { 'Cache-Control': 'no-store' });
+    }
+    const days = Number(c.req.query('days') || 14);
+    return c.json(await nightStatsSummary(days), 200, { 'Cache-Control': 'no-store' });
   });
 
   const allowed = (c: Context, id: string) => options.canAccessProject?.(c.req.raw, id) ?? true;

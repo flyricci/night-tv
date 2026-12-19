@@ -21,6 +21,7 @@ export const PluginsPage = lazyWithRetry(() => import('../pages/PluginsPage'), {
   name: 'PluginsPage',
 });
 export const UsagePage = lazyWithRetry(() => import('../pages/UsagePage'), { name: 'UsagePage' });
+export const StatsPage = lazyWithRetry(() => import('../pages/StatsPage'), { name: 'StatsPage' });
 export const CommunityPage = lazyWithRetry(() => import('../pages/CommunityPage'), {
   name: 'CommunityPage',
 });
