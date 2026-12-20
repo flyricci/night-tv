@@ -173,6 +173,19 @@
             theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
           }
         } catch (e) {}
+
+        // otv-boot-watchdog: if the app has not mounted in 12s, offer recovery
+        // instead of leaving the user on an endless splash.
+        setTimeout(function () {
+          try {
+            var splash = document.querySelector('.otv-boot-splash');
+            if (!splash) return;
+            var caption = splash.querySelector('.otv-boot-caption');
+            if (caption) caption.textContent = '加载较慢，点击重新加载';
+            splash.style.cursor = 'pointer';
+            splash.addEventListener('click', function () { window.location.reload(); });
+          } catch (e) {}
+        }, 12000);
         document.documentElement.setAttribute('data-theme', theme);
         document.documentElement.style.colorScheme = theme;
         var meta = document.querySelector('meta[name="theme-color"]');

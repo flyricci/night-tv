@@ -21,6 +21,33 @@ export default defineConfig({
   plugins: [
     react(),
     { name: 'opentv:api-environment', apply: 'serve', transformIndexHtml: withApiEnvironment },
+
+    {
+      // Night TV: preload the boot route chunks in parallel with the entry
+      // bundle. Without this the splash waits on a sequential lazy-chunk
+      // waterfall (entry -> RootLayout -> HomeShell -> page), which can
+      // leave logged-in users on the boot splash for tens of seconds.
+      name: 'night-tv:boot-preload',
+      apply: 'build' as const,
+      enforce: 'post' as const,
+      generateBundle(_options: unknown, bundle: Record<string, { fileName: string }>) {
+        const wanted = [/\/RootLayout-[^/]+\.js$/, /\/HomeShell-[^/]+\.js$/, /\/HomePage-[^/]+\.js$/, /\/CommunityPage-[^/]+\.js$/, /\/Billing-[^/]+\.js$/, /\/vendor-icons-[^/]+\.js$/];
+        (this as unknown as { __bootChunks?: string[] }).__bootChunks =
+          Object.values(bundle).map((a) => a.fileName).filter((f) => wanted.some((re) => re.test('/' + f)));
+      },
+      transformIndexHtml: {
+        order: 'post' as const,
+        handler(html: string, ctx: { bundle?: Record<string, { fileName: string }> }) {
+          const wanted = [/\/RootLayout-[^/]+\.js$/, /\/HomeShell-[^/]+\.js$/, /\/HomePage-[^/]+\.js$/, /\/CommunityPage-[^/]+\.js$/, /\/Billing-[^/]+\.js$/, /\/vendor-icons-[^/]+\.js$/];
+          const files = ctx.bundle
+            ? Object.values(ctx.bundle).map((a) => a.fileName).filter((f) => wanted.some((re) => re.test('/' + f)))
+            : [];
+          if (!files.length) return html;
+          const links = files.map((f) => `    <link rel="modulepreload" crossorigin href="/studio/${f}" />`).join('\n');
+          return html.replace('</head>', links + '\n  </head>');
+        },
+      },
+    },
     {
       name: 'opentv:theme-storage',
       transformIndexHtml: (html) => html.replace('__OPENTV_STORAGE_PREFIX__', storagePrefix),
