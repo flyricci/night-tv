@@ -2,6 +2,7 @@ import { productApiPrefix, type AuthFailure, type SessionAccount } from '@opende
 import { shellFetch, type ShellSdk } from '@opendesignai/shell-sdk';
 import { hostedApiPrefix, standaloneApiPrefix } from '../../../shared/api-prefix.ts';
 import { abortJobRequests } from './job-poll.ts';
+import { isStudioAuthenticated } from '../utils/studioAuth.ts';
 
 interface ApiMount {
   manifest: { name: string };
@@ -163,6 +164,20 @@ function previewGuardResponse(path: string, init?: RequestInit): Response | null
 export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   const preview = previewGuardResponse(path, init);
   if (preview) return preview;
+  // Night TV: every write/generate/agent action requires our studio login.
+  // Upstream local coding-agent (Codex) models bypass the upstream account
+  // login, so check the studio session explicitly (fresh, not cached)
+  // before issuing the request and bounce to the login page when absent.
+  const method = (init?.method ?? 'GET').toUpperCase();
+  if (method !== 'GET' && method !== 'HEAD'
+      && !/night-stats\/event|tracking|analytics|heartbeat|\/ping\b/.test(path)
+      && typeof window !== 'undefined'
+      && window.location.pathname.startsWith('/studio/')
+      && window.location.pathname !== '/studio/login'
+      && !(await isStudioAuthenticated(true))) {
+    redirectToStudioLoginNow();
+    throw new DOMException('login_required', 'AbortError');
+  }
   const host = mounted;
   const url = apiUrl(path);
   if (host === undefined) {
