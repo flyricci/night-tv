@@ -89,7 +89,7 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
   // Night TV has exactly one login: the studio session.
   const userLabel = studioAuthed
     ? (isZh ? 'Night TV 已登录' : 'Night TV signed in')
-    : (isZh ? '未登录 Night TV' : 'Not signed in to Night TV');
+    : (isZh ? '设置' : 'Settings');
 
   return (
     <div className="otv-home-shell" data-testid="home-shell">
@@ -193,7 +193,11 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                     className="otv-nav-item otv-sidebar-user"
                     data-testid="sidebar-user-btn"
                   >
-                    <Avatar className="otv-sidebar-avatar" size={28} variant="accent" fallback={avatarInitial} alt="" />
+                    {studioAuthed ? (
+                      <Avatar className="otv-sidebar-avatar" size={28} variant="accent" fallback={avatarInitial} alt="" />
+                    ) : (
+                      <RiSettings3Line size={15} aria-hidden="true" />
+                    )}
                     <span className="otv-sidebar-identity">
                       <span className="otv-sidebar-name" title={userLabel}>{userLabel}</span>
                     </span>
@@ -308,8 +312,9 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                 <RiChat3Line size={14} aria-hidden="true" />
                 <span>{t.app.feedback}</span>
               </Button>
-              <Divider hairline="subtle" />
-              {studioAuthed ? (
+              {studioAuthed && (
+                <>
+                  <Divider hairline="subtle" />
                 <Button
                   type="button"
                   variant="plain"
@@ -320,17 +325,7 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                   <RiLogoutBoxRLine size={14} aria-hidden="true" />
                   <span>{isZh ? '退出 Night TV' : 'Sign out of Night TV'}</span>
                 </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="plain"
-                  className="otv-nav-item"
-                  data-testid="sidebar-studio-signin-menu-btn"
-                  onClick={() => window.location.assign(`/studio/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)}
-                >
-                  <RiLoginBoxLine size={14} aria-hidden="true" />
-                  <span>{isZh ? '登录 Night TV' : 'Sign in to Night TV'}</span>
-                </Button>
+                </>
               )}
             </PopoverContent>
           </Popover>
