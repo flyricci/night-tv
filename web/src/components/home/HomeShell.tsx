@@ -144,10 +144,15 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
   const accountPlan = accountStatus?.signedIn ? sidebarPlanLabel(plan, isZh) : null;
   const avatarInitial = accountStatus?.signedIn
     ? (accountStatus.displayName || accountStatus.email || 'O').slice(0, 1).toUpperCase()
-    : 'L';
+    : studioAuthed ? 'N' : 'L';
+  // Night TV: the studio session is our own login. Show it as signed in
+  // even when the upstream product account is not, so the label never
+  // claims 未登录 while generation is actually available.
   const userLabel = accountStatus?.signedIn
     ? accountStatus.displayName || accountStatus.email || 'Night TV'
-    : standalone
+    : studioAuthed
+      ? (isZh ? 'Night TV 已登录' : 'Night TV signed in')
+      : standalone
       ? hasLocalByokKey
         ? t.app.byokMode
         : isZh

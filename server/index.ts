@@ -439,6 +439,39 @@ export async function createServer(
   app.use('*', (_, next) => children.run(next));
   // Also covers /api/opentv and the independently mounted billing and remake routes.
   app.use(standaloneApiPrefix + '/*', guardApiRequests(!!options.canAccessProject, options.trustedOrigins));
+
+  // Night TV: server-side studio session enforcement (defense in depth).
+  // nginx auth_request already gates writes, but the API itself must fail
+  // closed: every model/generation/write endpoint and every sensitive read
+  // requires the studio login session on public (forwarded) hosts. Only
+  // public browsing surfaces stay open: template catalogue + read-only
+  // preview, remote template assets, remake capabilities/samples,
+  // interactive templates, runtime config, product covers and the
+  // first-party stats beacon. Local loopback use is unaffected
+  // (isNightStudioAuthenticated returns true there).
+  const publicApiGet = [
+    /^\/templates$/, /^\/templates\/status$/, /^\/templates\/[^/]+\/preview$/,
+    /^\/remote-asset$/, /^\/remake\/capabilities$/, /^\/remake\/samples$/,
+    /^\/remake\/sample-media\//, /^\/interactive\/templates$/,
+    /^\/runtime-config$/, /^\/github-stars$/, /^\/(covers|stills)\//,
+  ];
+  const studioAuthGuard = async (c: Context, next: () => Promise<void>) => {
+    const path = c.req.path;
+    const prefix = path.startsWith(hostedApiPrefix + '/') ? hostedApiPrefix : standaloneApiPrefix;
+    const rel = path.startsWith(prefix) ? path.slice(prefix.length) || '/' : path;
+    const method = c.req.method.toUpperCase();
+    const isPublic = (method === 'GET' || method === 'HEAD')
+      ? publicApiGet.some(re => re.test(rel))
+      : (method === 'POST' && rel === '/night-stats/event');
+    if (isPublic) return next();
+    if (!await isNightStudioAuthenticated(c.req.raw)) {
+      return c.json(loginRequiredBody, 401, { 'Cache-Control': 'no-store' });
+    }
+    return next();
+  };
+  app.use(standaloneApiPrefix + '/*', studioAuthGuard);
+  app.use(hostedApiPrefix + '/*', studioAuthGuard);
+  app.use('/mcp', studioAuthGuard);
   const api = new Hono();
 
   // Capture sanitized HTTP 4xx/5xx telemetry into the in-memory diagnostics ring buffer.
