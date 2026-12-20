@@ -5,13 +5,6 @@ export interface RuntimeConfig {
     communityContentReady: boolean;
     hostedSkillsCatalogEnabled: boolean;
   };
-  // Absent keys preserve the behavior of pre-switch payloads. Only false disables.
-  killSwitches?: {
-    openSkydive?: boolean;
-    localAgentsAutoDetect?: boolean;
-    localH3Install?: boolean;
-    autoUpdateDownload?: boolean;
-  };
   notices: { en: string; zh?: string }[];
   minAppVersion?: string;
   recommendedMinVersion?: string;
@@ -19,7 +12,7 @@ export interface RuntimeConfig {
 
 export const defaultRuntimeConfig: RuntimeConfig = {
   featureFlags: {
-    pricingPageEnabled: true,
+    pricingPageEnabled: false,
     communityContentReady: false,
     hostedSkillsCatalogEnabled: true,
   },

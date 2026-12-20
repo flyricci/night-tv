@@ -4,8 +4,6 @@ import RiKanbanView from 'open-design-ui/icons/kanban-view';
 import RiAwardLine from 'open-design-ui/icons/award-line';
 import RiBookOpenLine from 'open-design-ui/icons/book-open-line';
 import RiChat3Line from 'open-design-ui/icons/chat-3-line';
-import RiCloudLine from 'open-design-ui/icons/cloud-line';
-import RiCoinsLine from 'open-design-ui/icons/coins-line';
 import RiEditBoxLine from 'open-design-ui/icons/edit-box-line';
 import RiKeyboardBoxLine from 'open-design-ui/icons/keyboard-box-line';
 import RiLoginBoxLine from 'open-design-ui/icons/login-box-line';
@@ -13,14 +11,12 @@ import RiLogoutBoxRLine from 'open-design-ui/icons/logout-box-r-line';
 import RiMultiImageLine from 'open-design-ui/icons/multi-image-line';
 import RiPaletteLine from 'open-design-ui/icons/palette-line';
 import RiPlugLine from 'open-design-ui/icons/plug-line';
-import RiPriceTag3Line from 'open-design-ui/icons/price-tag-3-line';
 import RiPuzzleLine from 'open-design-ui/icons/puzzle-line';
 import RiQuestionLine from 'open-design-ui/icons/question-line';
 import RiSettings3Line from 'open-design-ui/icons/settings-3-line';
 import RiSparkling2Line from 'open-design-ui/icons/sparkling-2-line';
 import RiStackLine from 'open-design-ui/icons/stack-line';
 import RiTranslate2 from 'open-design-ui/icons/translate-2';
-import RiVipDiamondLine from 'open-design-ui/icons/vip-diamond-line';
 import RiFilmLine from 'open-design-ui/icons/film-line';
 import RiGitBranchLine from 'open-design-ui/icons/git-branch-line';
 import { Avatar } from 'open-design-ui/avatar';
@@ -32,49 +28,13 @@ import { Popover, PopoverContent, PopoverTrigger } from 'open-design-ui/popover'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { preloadHomeTab } from '../../router/lazyPages';
 import { homeTabToPath, pathToHomeTab } from '../../router/paths';
-import { showAccountAction, planLabel, showPricing, useAppStore, type HomeTab } from '../../store/useAppStore';
-import { pricingLabels } from '../../i18n/pricing';
+import { useAppStore, type HomeTab } from '../../store/useAppStore';
 import { useI18n } from '../../store/useI18n';
 import { trackUiClick } from '../../tracking/tracert';
-import { canOpenPricingPage, useDisplayedWallet } from '../billing/Billing';
 import { isHostChromeMode } from '../../utils/hostChrome';
 import { isStudioAuthenticated } from '../../utils/studioAuth';
-import { formatWorkspaceScope } from '../../utils/accountBilling';
 import { LazyBoundary } from '../common/RouteBoundary';
 import './home-motion.css';
-
-function sidebarPlanLabel(plan: string | undefined, isZh: boolean) {
-  const tier = plan?.trim();
-  if (!tier) return null;
-  if (tier.toLowerCase() === 'free') return isZh ? '免费版' : 'Free plan';
-  const name = tier.charAt(0).toUpperCase() + tier.slice(1).toLowerCase();
-  return isZh ? `${name} 套餐` : `${name} plan`;
-}
-
-function SidebarUsage({ balance }: { balance?: number }) {
-  const standalone = useAppStore(s => s.standalone);
-  const syncFailed = useAppStore(s => s.standalone && s.accountStatus?.signedIn && !!s.accountStatus.billingSyncWarning);
-  const hostBalance = useAppStore(s => s.billing.available ? s.billing.balance : null);
-  const t = useI18n();
-  const locale = useAppStore(s => s.locale);
-  const amount = !standalone ? hostBalance : balance == null ? null : '$' + balance.toLocaleString(locale, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 4,
-  });
-  const value = amount ?? (syncFailed ? t.workspace.syncFailed : null);
-  const description = value ? `${t.app.cloudBalance} ${value}` : t.app.usageDetails;
-
-  return (
-    <span
-      className="otv-sidebar-usage"
-      data-testid="account-usage"
-      title={description}
-      data-long-amount={(amount && amount.length > 6) || undefined}
-    >
-      {value ? <><span>{t.app.sidebarBalance} </span>{value}</> : t.app.usageDetails}
-    </span>
-  );
-}
 
 export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean } = {}) {
   const portalContainer = use(PortalContainer);
@@ -88,20 +48,8 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
   const setLocale = useAppStore((s) => s.setLocale);
   const theme = useAppStore((s) => s.theme);
   const setTheme = useAppStore((s) => s.setTheme);
-  const accountStatus = useAppStore((s) => s.accountStatus);
-  const providers = useAppStore((s) => s.providers);
-  const accountAction = useAppStore(showAccountAction);
-  const loginOpenDesign = useAppStore((s) => s.loginOpenDesign);
-  const logoutOpenDesign = useAppStore((s) => s.logoutOpenDesign);
   const openModal = useAppStore((s) => s.openModal);
-  const pricing = useAppStore(showPricing);
-  const openPricingPage = useAppStore(s => s.openPricingPage);
-  const plan = useAppStore(planLabel);
-  const standalone = useAppStore(s => s.standalone);
 
-  const wallet = useDisplayedWallet();
-  const showWallet = pricing && canOpenPricingPage(standalone, hostChrome);
-  const pricingLabel = showWallet ? pricingLabels[locale] : t.app.memberCenter;
 
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [studioAuthed, setStudioAuthed] = useState(false);
@@ -137,28 +85,11 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
   ];
 
   const isZh = locale === 'zh-CN';
-  const hasLocalByokKey = providers.some(
-    (p) => p.enabled && p.kind !== 'opendesign-account' && Boolean(p.hasApiKey || p.apiKey?.trim()),
-  );
-  const scope = formatWorkspaceScope(accountStatus, isZh);
-  const accountPlan = accountStatus?.signedIn ? sidebarPlanLabel(plan, isZh) : null;
-  const avatarInitial = accountStatus?.signedIn
-    ? (accountStatus.displayName || accountStatus.email || 'O').slice(0, 1).toUpperCase()
-    : studioAuthed ? 'N' : 'L';
-  // Night TV: the studio session is our own login. Show it as signed in
-  // even when the upstream product account is not, so the label never
-  // claims 未登录 while generation is actually available.
-  const userLabel = accountStatus?.signedIn
-    ? accountStatus.displayName || accountStatus.email || 'Night TV'
-    : studioAuthed
-      ? (isZh ? 'Night TV 已登录' : 'Night TV signed in')
-      : standalone
-      ? hasLocalByokKey
-        ? t.app.byokMode
-        : isZh
-          ? '未登录 / 配置模型'
-          : 'Not signed in · Connect models'
-      : t.app.signIn;
+  const avatarInitial = 'N';
+  // Night TV has exactly one login: the studio session.
+  const userLabel = studioAuthed
+    ? (isZh ? 'Night TV 已登录' : 'Night TV signed in')
+    : (isZh ? '未登录 Night TV' : 'Not signed in to Night TV');
 
   return (
     <div className="otv-home-shell" data-testid="home-shell">
@@ -230,68 +161,17 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
               <span>访客统计</span>
             </NavLink>
           )}
-          <NavLink
-            to={homeTabToPath('usage')}
-            className={({ isActive }) => `otv-nav-item ${isActive ? 'active' : ''}`}
-            data-testid="nav-usage"
-            onMouseEnter={() => void preloadHomeTab('usage')}
-            onFocus={() => void preloadHomeTab('usage')}
-            onClick={() =>
-              trackUiClick('sidebar', 'nav_item', {
-                option_value: 'usage',
-                nav_target: 'usage',
-              })
-            }
-          >
-            <RiCoinsLine size={15} />
-            <span>{t.app.creditsCost}</span>
-          </NavLink>
-          {(!standalone || pricing) && (showWallet ? (
-            <NavLink
-              to={homeTabToPath('pricing')}
-              className={({ isActive }) => `otv-nav-item ${isActive ? 'active' : ''}`}
-              data-testid="nav-pricing"
-              onClick={() => openPricingPage('sidebar_pricing', true)}
-            >
-              <RiPriceTag3Line size={15} />
-              <span>{pricingLabel}</span>
-            </NavLink>
-          ) : (
-            <Button
-              type="button"
-              variant="plain"
-              className="otv-nav-item otv-nav-item--member"
-              disabled={!pricing}
-              title={pricing ? undefined : t.app.hostBillingUnavailable}
-              data-testid="sidebar-pricing-btn"
-              onClick={() => {
-                trackUiClick('sidebar', 'open_pricing', { hook_id: 'sidebar_pricing' });
-                openModal('pricing', undefined, 'sidebar_pricing');
-              }}
-            >
-              <span className="otv-nav-item--member-left">
-                <RiVipDiamondLine size={15} />
-                <span>{t.app.memberCenter}</span>
-              </span>
-              {!accountPlan && standalone && (
-                <span className="otv-member-micro-pill">{accountStatus?.signedIn ? 'CLOUD' : '1/10'}</span>
-              )}
-            </Button>
-          ))}
-
-          {!accountStatus?.signedIn && (
+          {!studioAuthed && (
             <Button
               type="button"
               variant="plain"
               size="md"
               className="nb-login-btn"
               icon={<RiLoginBoxLine size={13} aria-hidden="true" />}
-              disabled={!accountAction}
-              title={accountAction ? undefined : t.app.hostSignInUnavailable}
-              data-testid="sidebar-quick-signin-btn"
-              onClick={() => void loginOpenDesign({ hookId: 'sidebar_signin' })}
+              data-testid="sidebar-studio-signin-btn"
+              onClick={() => window.location.assign(`/studio/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)}
             >
-              <span>{t.app.signIn}</span>
+              <span>{isZh ? '登录 Night TV' : 'Sign in to Night TV'}</span>
             </Button>
           )}
 
@@ -315,26 +195,8 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                   >
                     <Avatar className="otv-sidebar-avatar" size={28} variant="accent" fallback={avatarInitial} alt="" />
                     <span className="otv-sidebar-identity">
-                      <span className="otv-sidebar-name" title={userLabel}>
-                        {accountStatus?.signedIn
-                          ? userLabel
-                          : standalone
-                            ? hasLocalByokKey
-                              ? t.app.localKeys
-                              : t.app.connectModels
-                            : userLabel}
-                      </span>
-                      {accountPlan && <span className="otv-sidebar-plan" title={accountPlan}>{accountPlan}</span>}
+                      <span className="otv-sidebar-name" title={userLabel}>{userLabel}</span>
                     </span>
-                    <SidebarUsage
-                      balance={
-                        accountStatus?.signedIn
-                          ? showWallet && wallet
-                            ? wallet.balanceCents / 100
-                            : accountStatus.billing?.balanceUsd
-                          : undefined
-                      }
-                    />
                   </Button>
                 }
               />
@@ -348,19 +210,6 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
               positionerClassName="otv-od-positioner"
               className="otv-user-popover"
             >
-              {accountStatus?.signedIn && (
-                <>
-                  <div className="otv-user-pref-row">
-                    <span className="otv-user-pref-title">
-                      <RiCloudLine size={14} aria-hidden="true" />
-                      {scope.isTeam
-                        ? `${isZh ? '团队' : 'Team'} · ${scope.displayName}`
-                        : 'Night TV Cloud'}
-                    </span>
-                  </div>
-                  <Divider hairline="subtle" />
-                </>
-              )}
               <div className="otv-user-pref-row">
                 <span className="otv-user-pref-title">
                   <RiPaletteLine size={14} aria-hidden="true" />
@@ -417,23 +266,6 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
 
               <Divider hairline="subtle" />
 
-              {pricing && (
-                <Button
-                  type="button"
-                  variant="plain"
-                  className="otv-nav-item"
-                  data-testid="sidebar-membership-btn"
-                  onClick={() => {
-                    setShowUserMenu(false);
-                    if (showWallet) return openPricingPage('sidebar_pricing');
-                    trackUiClick('sidebar', 'open_pricing', { hook_id: 'sidebar_pricing' });
-                    openModal('pricing', undefined, 'sidebar_pricing');
-                  }}
-                >
-                  <RiVipDiamondLine size={14} style={{ color: 'var(--otv-member-ink)' }} aria-hidden="true" />
-                  <span>{pricingLabel}</span>
-                </Button>
-              )}
               <Button
                 type="button"
                 variant="plain"
@@ -477,33 +309,29 @@ export function HomeShell({ hostChrome: hostChromeProp }: { hostChrome?: boolean
                 <span>{t.app.feedback}</span>
               </Button>
               <Divider hairline="subtle" />
-              {accountAction && (accountStatus?.signedIn ? (
+              {studioAuthed ? (
                 <Button
                   type="button"
                   variant="plain"
                   className="otv-nav-item"
-                  onClick={() => {
-                    setShowUserMenu(false);
-                    void logoutOpenDesign();
-                  }}
+                  data-testid="sidebar-studio-signout-btn"
+                  onClick={() => window.location.assign('/studio/logout')}
                 >
                   <RiLogoutBoxRLine size={14} aria-hidden="true" />
-                  <span>{t.app.signOut}</span>
+                  <span>{isZh ? '退出 Night TV' : 'Sign out of Night TV'}</span>
                 </Button>
               ) : (
                 <Button
                   type="button"
                   variant="plain"
                   className="otv-nav-item"
-                  onClick={() => {
-                    setShowUserMenu(false);
-                    void loginOpenDesign({ hookId: 'sidebar_signin' });
-                  }}
+                  data-testid="sidebar-studio-signin-menu-btn"
+                  onClick={() => window.location.assign(`/studio/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`)}
                 >
                   <RiLoginBoxLine size={14} aria-hidden="true" />
-                  <span>{t.app.signIn}</span>
+                  <span>{isZh ? '登录 Night TV' : 'Sign in to Night TV'}</span>
                 </Button>
-              ))}
+              )}
             </PopoverContent>
           </Popover>
         </div>

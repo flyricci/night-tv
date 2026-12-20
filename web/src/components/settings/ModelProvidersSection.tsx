@@ -113,6 +113,7 @@ export function ModelProvidersSection() {
   const filteredProviders = useMemo(() => {
     const q = providerQuery.trim().toLowerCase();
     return providers.filter((p) => {
+      if (p.kind === 'opendesign-account') return false;
       if (onlyConfigured && !isConfigured(p)) return false;
       if (!q) return true;
       return (

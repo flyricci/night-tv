@@ -429,7 +429,7 @@ export function RootLayout() {
         <BillingProvider>
           {!hostChrome && <ProjectTabBar />}
 
-          {sessionExpired && (
+          {sessionExpired && canLogin && (
             <div
               role="status"
               data-testid="session-expired-bar"

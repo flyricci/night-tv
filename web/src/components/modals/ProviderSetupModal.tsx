@@ -314,7 +314,9 @@ export function ProviderSetupModal({ pendingAction }: ProviderSetupModalProps) {
     }
   };
 
-  const modalTitle = ready && !isSignedIn ? t.agentFeedback.providerReady : isSignedIn
+  const modalTitle = !canLogin && !ready
+    ? (isZh ? '连接模型以开始创作' : 'Connect models to start creating')
+    : ready && !isSignedIn ? t.agentFeedback.providerReady : isSignedIn
     ? isZh
       ? '已登录 Night TV'
       : 'Signed in to OpenDesign'
@@ -376,13 +378,17 @@ export function ProviderSetupModal({ pendingAction }: ProviderSetupModalProps) {
       : isZh
         ? '账号已连接，现在可以随时调用多模态模型。'
         : 'Your account is connected. You can run multimodal models anytime.'
-    : pendingAction
-      ? isZh
-        ? `完成登录后将保留${targetSummary}，可直接继续运行。`
-        : `Sign in to keep ${targetSummary} and continue right away.`
-      : isZh
-        ? '登录账号即可直接调用创作模型，无需手动配置密钥。'
-        : 'Sign in to run creative models right away without managing keys.';
+    : !canLogin
+      ? (isZh
+          ? '请配置自有 API Key 或本地模型后继续。'
+          : 'Configure your own API key or a local model to continue.')
+      : pendingAction
+        ? isZh
+          ? `完成登录后将保留${targetSummary}，可直接继续运行。`
+          : `Sign in to keep ${targetSummary} and continue right away.`
+        : isZh
+          ? '登录账号即可直接调用创作模型，无需手动配置密钥。'
+          : 'Sign in to run creative models right away without managing keys.';
 
   return (
     <div
@@ -482,7 +488,7 @@ export function ProviderSetupModal({ pendingAction }: ProviderSetupModalProps) {
           ) : (
             <>
               {/* Primary Path: OpenDesign Account (flat on modal surface, no nested box) */}
-              {!ark && <div
+              {!ark && canLogin && <div
                 className="otv-setup-primary"
                 data-testid="provider-setup-opendesign-card"
               >
@@ -533,7 +539,7 @@ export function ProviderSetupModal({ pendingAction }: ProviderSetupModalProps) {
               </div>}
 
               {/* Secondary Paths */}
-              {!ark && <div className="otv-setup-divider" role="separator">
+              {!ark && canLogin && <div className="otv-setup-divider" role="separator">
                 <span>{isZh ? '或其他方法' : 'Or use another option'}</span>
               </div>}
 

@@ -193,7 +193,8 @@ export function SettingsCenter() {
   };
 
   const renderMainContent = () => {
-    if (section === 'providers') {
+    // Night TV: no upstream account/usage pages; only the studio login exists.
+    if (section === 'account' || section === 'usage' || section === 'providers') {
       return <ModelProvidersSection />;
     }
     if (section === 'local-h3') {
@@ -222,7 +223,7 @@ export function SettingsCenter() {
       return <LocalAgentsSection />;
     }
 
-    if (section === 'account') {
+    if ((section as string) === 'account') {
       const accountAvatarInitial = accountStatus?.signedIn
         ? (accountStatus.displayName || accountStatus.email || 'O').slice(0, 1).toUpperCase()
         : 'L';
@@ -584,7 +585,7 @@ export function SettingsCenter() {
       );
     }
 
-    if (section === 'usage') {
+    if ((section as string) === 'usage') {
       const scope = formatWorkspaceScope(accountStatus, isZh);
       const usageHeadline = !accountStatus
         ? pendingPlanLabel(isZh)

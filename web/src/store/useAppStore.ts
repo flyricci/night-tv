@@ -1140,9 +1140,10 @@ interface StoreHost {
   locale: string;
 }
 
-export const showPricing = (state: AppState) => state.standalone
-  ? state.runtimeConfig.featureFlags.pricingPageEnabled : state.billing.available;
-export const showAccountAction = (state: AppState) => state.accountStatus?.signedIn ? state.canLogout : state.canLogin;
+// Night TV has exactly one login: the studio session. Upstream product
+// account, pricing, membership and wallet UI are permanently disabled.
+export const showPricing = (_state: AppState) => false;
+export const showAccountAction = (_state: AppState) => false;
 export const planLabel = (state: AppState) =>
   state.standalone ? state.accountStatus?.plan ?? state.accountStatus?.billing?.planTier
     : state.billing.available ? state.billing.plan : undefined;
@@ -1513,8 +1514,8 @@ function createAppStore(
     const local = next === standalone;
     store.setState({
       standalone: local,
-      canLogin: Boolean(next.auth?.login),
-      canLogout: Boolean(next.auth?.logout),
+      canLogin: false,
+      canLogout: false,
       accountStatus: null,
       loginIncomplete: false,
       billing: { available: false },
@@ -1744,8 +1745,8 @@ function createAppStore(
   loginIncomplete: false,
   standalone: true,
   runtimeConfig: initialRuntimeConfig(),
-  canLogin: true,
-  canLogout: true,
+  canLogin: false,
+  canLogout: false,
   billing: { available: false },
   modelDefaults: {},
   localAgents: [],
