@@ -14,6 +14,10 @@ import { toJsonSchemaCompat } from '@modelcontextprotocol/sdk/server/zod-json-sc
 import { z } from 'zod';
 import { normalizeNodeStylePresets, STYLE_PRESETS_SCHEMA } from './preset-schema.ts';
 import { WORKFLOW_TEMPLATE_CATEGORIES } from '../../shared/types.ts';
+
+export function mcpClientApp(name?: string | null): string {
+  return typeof name === 'string' && name.trim() ? name.trim().slice(0, 64) : 'unknown';
+}
 import type {
   AspectRatio,
   AssetCategory,

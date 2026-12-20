@@ -96,6 +96,10 @@ async function reportFailure(host: HostedApi, failure: AuthFailure): Promise<voi
 // Public browsing must not be yanked away: read-only requests and
 // background tracking/heartbeat writes never redirect, and we redirect
 // at most once per page load.
+export async function fetchHomePlacements(_locale?: string, _signal?: AbortSignal): Promise<unknown> {
+  return null;
+}
+
 let loginRedirectStarted = false;
 export function maybeRedirectToStudioLogin(status: number, body: unknown, method?: string, requestUrl?: string): boolean {
   if (status !== 401 || loginRedirectStarted) return false;

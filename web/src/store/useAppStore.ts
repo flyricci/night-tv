@@ -749,6 +749,15 @@ export function confirmCanvasLeave() {
   return useAppStore.getState().confirmCanvasLeave();
 }
 
+export function isCanvasDraftChecking(state: AppState): boolean {
+  const key = state.activeProjectId && state.activeCanvasId ? canvasKey(state.activeProjectId, state.activeCanvasId) : undefined;
+  return Boolean(key && (state as unknown as { canvasDraftStatus?: Record<string, string> }).canvasDraftStatus?.[key] === 'checking');
+}
+
+export function canOpenExport(state: AppState): boolean {
+  return Boolean(state.activeProjectId && state.activeCanvasId && !isCanvasDraftChecking(state));
+}
+
 
 export interface AppState {
   canvasSaves: ReturnType<typeof createCanvasSaves>;

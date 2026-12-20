@@ -872,10 +872,10 @@ export function HomeView() {
                     setMentionOpen(false);
                     setSlashOpen(false);
                   }}
-                  title={t.agentStatus.change}
+                  title={t.agentStatus?.change ?? (isZh ? '点击切换权限模式' : 'Change permission mode')}
                 >
                   <RiShieldCheckLine size={11} />
-                  <span>{permissionMode === 'on-request' ? t.agentStatus.step : t.agentStatus.auto}</span>
+                  <span>{permissionMode === 'on-request' ? (t.agentStatus?.step ?? (isZh ? '逐项确认' : 'Ask')) : (t.agentStatus?.auto ?? (isZh ? '自动执行' : 'Auto'))}</span>
                 </Button>
                 {executionMode !== 'auto' && (
                   <Button
@@ -1310,7 +1310,7 @@ export function HomeView() {
                         setPermissionMode('on-request');
                       }}
                     >
-                      {t.agentStatus.step}
+                      {t.agentStatus?.step ?? (isZh ? '逐项确认' : 'Ask')}
                     </Button>
                     <Button
                       variant="plain"
@@ -1322,7 +1322,7 @@ export function HomeView() {
                         setPermissionMode('auto');
                       }}
                     >
-                      {t.agentStatus.auto}
+                      {t.agentStatus?.auto ?? (isZh ? '自动执行' : 'Auto')}
                     </Button>
                   </div>
                   <p className="otv-composer-settings-hint">
@@ -1395,7 +1395,7 @@ export function HomeView() {
         </div>
       </section>
 
-      <HomeSeedanceBanner busy={busy} openingCaseId={openingCaseId} onOpeningChange={setOpeningCaseId} />
+      {t.seedanceBanner && <HomeSeedanceBanner busy={busy} openingCaseId={openingCaseId} onOpeningChange={setOpeningCaseId} />}
       <FeaturedTemplateWall busy={busy} openingCaseId={openingCaseId} onOpeningChange={setOpeningCaseId} />
     </div>
   );

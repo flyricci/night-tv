@@ -1,5 +1,6 @@
 import { API_ENV } from '../../../shared/api-environment.ts';
-import { getHost, trackingContext } from '../host.ts';
+import { getHost } from '../host.ts';
+const trackingContext = 'opentv.tracking@1' as const;
 import { apiFetch, apiUrl } from '../api/transport.ts';
 import type { AccountStatus } from '@shared/types';
 import {

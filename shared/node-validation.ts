@@ -6,6 +6,7 @@ import { atlasUpscalerForNode, findCuratedModel, resolveModelAlias, validUpscale
 import {
   collectCanvasMediaRefs,
   isLocalRelativeMediaPath,
+  isWorkflowSource,
   mediaBaseName,
   mediaHealthKey,
   type ConsumedMediaRef,
@@ -28,6 +29,7 @@ import type {
 export {
   collectCanvasMediaRefs,
   isLocalRelativeMediaPath,
+  isWorkflowSource,
   mediaHealthKey,
   type ConsumedMediaRef,
   type MediaHealthMap,
@@ -958,7 +960,7 @@ function hasConsistencyPrompt(
   });
 }
 
-function getOrderedIncomingEntries(
+export function getOrderedIncomingEntries(
   canvas: CanvasDocument | undefined,
   nodeId: string,
 ): Array<{ edge: CanvasDocument['edges'][number]; source: CanvasNode }> {

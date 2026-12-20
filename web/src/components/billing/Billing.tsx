@@ -328,6 +328,10 @@ function StandaloneBilling({ children }: { children: ReactNode }) {
   return <Billing.Provider value={useWallet()}>{children}</Billing.Provider>;
 }
 
+export function WalletBalance() {
+  return null;
+}
+
 export function BillingProvider({ children }: { children: ReactNode }) {
   return mounted ? children : <StandaloneBilling>{children}</StandaloneBilling>;
 }

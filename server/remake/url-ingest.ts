@@ -28,6 +28,11 @@ export class RemakeError extends Error {
   }
 }
 
+export async function videoLinkCapabilities() {
+  const ytdlp = Boolean(findExecutable('yt-dlp', pathCandidates(process.env)));
+  return { supported: ytdlp, ytdlp };
+}
+
 export function checkSize(bytes: number, maxBytes: number = MAX_UPLOAD_BYTES) {
   if (bytes > maxBytes) {
     throw new RemakeError(413, 'MEDIA_TOO_LARGE', `The media limit is ${Math.round(maxBytes / 1024 / 1024)} MB.`);

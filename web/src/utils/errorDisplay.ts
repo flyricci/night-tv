@@ -472,3 +472,9 @@ export function formatUserError(
   if (isZh && hasCjk(raw)) return raw;
   return raw;
 }
+
+export function isContentSafetyError(input: unknown): boolean {
+  const raw = extractRawMessage(input);
+  if (!raw) return false;
+  return /\b(content[_\s-]?(?:policy|safety|filter|moderation)|safety[_\s-]?check|nsfw|unsafe[_\s-]?content|prohibited[_\s-]?content)\b|内容安全|敏感|风控|违规/i.test(raw);
+}

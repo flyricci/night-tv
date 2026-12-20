@@ -94,6 +94,16 @@ function sha256Hex(buf: Buffer): string {
   return createHash('sha256').update(buf).digest('hex');
 }
 
+export async function downloadTemplateBytes(
+  url: string, maxBytes: number, signal?: AbortSignal, fetcher = globalThis.fetch,
+): Promise<Buffer> {
+  const timeout = AbortSignal.timeout(BUNDLE_TIMEOUT_MS);
+  const response = await fetcher(url, {
+    redirect: 'error', credentials: 'omit', signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  });
+  return readBoundedResponse(response, maxBytes);
+}
+
 export async function readBoundedResponse(response: Response, maxBytes: number): Promise<Buffer> {
   if (!response.ok) {
     throw new Error(`HTTP ${response.status} from ${response.url || 'remote endpoint'}`);

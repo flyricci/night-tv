@@ -58,6 +58,22 @@ export const storage = 'opentv.storage@1';
 export const appInfo = 'opentv.appInfo@1';
 export const windowControls = 'opentv.window@1';
 export const titleBar = 'opentv.titleBar@1';
+export const mediaSave = 'opentv.mediaSave@1';
+export const nativePermissions = 'opentv.permissions@1';
+
+export type NativePermissionSnapshot = Record<string, unknown>;
+export type NativeCursorOverlayPayload = Record<string, unknown>;
+export type UpdateReadyAction = 'restart' | 'dismiss' | 'later' | 'install';
+export interface UpdateReadyState {
+  version: string;
+  notes?: string;
+}
+export function parseUpdateReady(_value: unknown): UpdateReadyState | null {
+  return null;
+}
+export async function relaunchAndReturn(): Promise<boolean> {
+  return false;
+}
 
 export interface ProductHost extends UniversalHostBridge {
   available: ShellSdk['available'];

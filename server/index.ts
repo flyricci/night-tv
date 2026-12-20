@@ -471,7 +471,9 @@ export async function createServer(
   };
   app.use(standaloneApiPrefix + '/*', studioAuthGuard);
   app.use(hostedApiPrefix + '/*', studioAuthGuard);
+  app.use('/api/remake/*', studioAuthGuard);
   app.use('/mcp', studioAuthGuard);
+  app.use('/mcp/*', studioAuthGuard);
   const api = new Hono();
 
   // Capture sanitized HTTP 4xx/5xx telemetry into the in-memory diagnostics ring buffer.

@@ -6,6 +6,8 @@
 import { API_ENDPOINTS, endpoints } from './api-environment.ts';
 import { safeRechargeUrl } from './link-billing.ts';
 
+export { isAutomatedUserAgent, isLocalDevPortHost } from './tracking-guards.ts';
+export const TRACKING_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const OPENTV_PRODUCT = 'opentv' as const;
 export const DEFAULT_TRACERT_ENDPOINT = API_ENDPOINTS.prod.tracert;
 export const TRACKING_RUNTIME_CONFIG_ELEMENT_ID = 'opentv-tracking-config' as const;

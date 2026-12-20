@@ -5,9 +5,9 @@
 
 import {
   isLocalDevPortHost,
-  type BrowserTrackingRuntimeConfig,
-} from '@shared/tracking-config';
-import { isAutomatedBrowserAgent } from '../host.ts';
+  isAutomatedUserAgent,
+} from '@shared/tracking-guards';
+import type { BrowserTrackingRuntimeConfig } from '@shared/tracking-config';
 
 declare const __OPENTV_MOUNTED__: boolean;
 const mountedProduct = typeof __OPENTV_MOUNTED__ !== 'undefined' && __OPENTV_MOUNTED__;
@@ -49,7 +49,7 @@ export function isAutomatedBrowser(mounted = false): boolean {
   if (typeof navigator !== 'undefined') {
     if (navigator.webdriver === true) return true;
   }
-  if (isAutomatedBrowserAgent()) return true;
+  if (typeof navigator !== 'undefined' && isAutomatedUserAgent(navigator.userAgent)) return true;
   if (typeof window !== 'undefined') {
     const win = window as unknown as Record<string, unknown>;
     if (
