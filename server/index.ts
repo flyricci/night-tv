@@ -2402,7 +2402,7 @@ export async function createServer(
     return c.json(
       refresh && syncError ? { templates, syncError } : { templates },
       200,
-      refresh ? { 'Cache-Control': 'no-store' } : undefined,
+      refresh ? { 'Cache-Control': 'no-store' } : { 'Cache-Control': 'public, max-age=300, stale-while-revalidate=86400' },
     );
   });
 

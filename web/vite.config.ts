@@ -31,14 +31,14 @@ export default defineConfig({
       apply: 'build' as const,
       enforce: 'post' as const,
       generateBundle(_options: unknown, bundle: Record<string, { fileName: string }>) {
-        const wanted = [/\/RootLayout-[^/]+\.js$/, /\/HomeShell-[^/]+\.js$/, /\/HomePage-[^/]+\.js$/, /\/CommunityPage-[^/]+\.js$/, /\/Billing-[^/]+\.js$/, /\/vendor-icons-[^/]+\.js$/];
+        const wanted = [/\/RootLayout-[^/]+\.js$/, /\/HomeShell-[^/]+\.js$/, /\/HomePage-[^/]+\.js$/, /\/vendor-icons-[^/]+\.js$/];
         (this as unknown as { __bootChunks?: string[] }).__bootChunks =
           Object.values(bundle).map((a) => a.fileName).filter((f) => wanted.some((re) => re.test('/' + f)));
       },
       transformIndexHtml: {
         order: 'post' as const,
         handler(html: string, ctx: { bundle?: Record<string, { fileName: string }> }) {
-          const wanted = [/\/RootLayout-[^/]+\.js$/, /\/HomeShell-[^/]+\.js$/, /\/HomePage-[^/]+\.js$/, /\/CommunityPage-[^/]+\.js$/, /\/Billing-[^/]+\.js$/, /\/vendor-icons-[^/]+\.js$/];
+          const wanted = [/\/RootLayout-[^/]+\.js$/, /\/HomeShell-[^/]+\.js$/, /\/HomePage-[^/]+\.js$/, /\/vendor-icons-[^/]+\.js$/];
           const files = ctx.bundle
             ? Object.values(ctx.bundle).map((a) => a.fileName).filter((f) => wanted.some((re) => re.test('/' + f)))
             : [];
